@@ -6,6 +6,12 @@ import PackageDescription
 // Any other build is unlocked.
 let licensing: [SwiftSetting] = Context.environment["SATOR_LICENSING"] == "1" ? [.define("SATOR_LICENSING")] : []
 
+// idevice's C FFI as a static library; built by Scripts/build-idevice.sh. It isn't in the repository,
+// and SwiftPM won't resolve packages without it, so Dependabot, which only does that, gets an empty target.
+let device: Target = Context.environment["DEPENDABOT"] == "true"
+    ? .target(name: "CIDevice", path: "Scripts/idevice", sources: [])
+    : .binaryTarget(name: "CIDevice", path: "Vendor/CIDevice.xcframework")
+
 let package = Package(
     name: "Sator",
     platforms: [
@@ -19,11 +25,7 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.1")
     ],
     targets: [
-        // idevice's C FFI as a static library; built by Scripts/build-idevice.sh.
-        .binaryTarget(
-            name: "CIDevice",
-            path: "Vendor/CIDevice.xcframework"
-        ),
+        device,
         .target(
             name: "IDeviceKit",
             dependencies: ["CIDevice"],
