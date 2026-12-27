@@ -12,6 +12,11 @@
 
 A Mac menu bar app that reads and arranges the Home Screen of an iPhone or iPad, over a USB cable or Wi-Fi.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.png">
+  <img src="docs/images/editor-light.png" alt="Editing a Home Screen: three pages side by side, with Parking and To Delete below and the App Library on the right">
+</picture>
+
 - Drag apps, folders, widgets and whole pages around, resize widgets, and leave gaps between apps.
 - Sort by name, color, category or most used, or type what you want and let Apple Intelligence draft it on your Mac.
 - See every change before it reaches the phone. Sator saves the current layout first and checks the new one afterwards.
@@ -20,6 +25,13 @@ A Mac menu bar app that reads and arranges the Home Screen of an iPhone or iPad,
 - Let Claude, Codex or another MCP client draft changes. Only you can apply them.
 
 Gaps, and picking apps to delete by how much you use them, work on iPhones only so far.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.png">
+  <img src="docs/images/history-light.png" alt="The history of an iPhone's layouts, with what changed since the one before">
+</picture>
+
+The apps in these pictures are made up.
 
 ## Requirements
 
