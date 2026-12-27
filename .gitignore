@@ -1,0 +1,16 @@
+.build/
+.swiftpm/
+Vendor/
+dist/
+.env.release
+.DS_Store
+
+# Added by repo-tidy
+.env
+.beans/
+
+# Internal docs (kept local by repo-tidy)
+/docs/plan.md
+
+# The original proof of concept: real layouts and a pairing key
+/spikes/

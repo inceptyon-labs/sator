@@ -1,0 +1,985 @@
+diff --git a/ffi/src/provider.rs b/ffi/src/provider.rs
+index a0da3d6..ff55b79 100644
+--- a/ffi/src/provider.rs
++++ b/ffi/src/provider.rs
+@@ -95,6 +95,7 @@ pub unsafe extern "C" fn idevice_provider_free(provider: *mut IdeviceProviderHan
+ /// * [`tag`] - The tag returned in usbmuxd responses
+ /// * [`udid`] - The UDID of the device to connect to
+ /// * [`device_id`] - The muxer ID of the device to connect to
++/// * [`usb`] - Whether the muxer lists that ID as connected over USB
+ /// * [`label`] - The label to use with the connection
+ /// * [`provider`] - A pointer to a newly allocated provider
+ ///
+@@ -113,6 +114,7 @@ pub unsafe extern "C" fn usbmuxd_provider_new(
+     tag: u32,
+     udid: *const c_char,
+     device_id: u32,
++    usb: bool,
+     label: *const c_char,
+     provider: *mut *mut IdeviceProviderHandle,
+ ) -> *mut IdeviceFfiError {
+@@ -143,6 +145,7 @@ pub unsafe extern "C" fn usbmuxd_provider_new(
+         tag,
+         udid,
+         device_id,
++        usb,
+         label,
+     };
+ 
+diff --git a/ffi/src/rp_pairing_file.rs b/ffi/src/rp_pairing_file.rs
+index 399db10..9bfaf98 100644
+--- a/ffi/src/rp_pairing_file.rs
++++ b/ffi/src/rp_pairing_file.rs
+@@ -110,7 +110,7 @@ pub unsafe extern "C" fn rp_pairing_file_to_bytes(
+     }
+ 
+     let rpf = unsafe { &(*handle).0 };
+-    let xml = rpf.to_bytes();
++    let xml = rpf.to_bytes().into_boxed_slice();
+ 
+     let len = xml.len();
+     let ptr = xml.as_ptr();
+diff --git a/ffi/src/usbmuxd.rs b/ffi/src/usbmuxd.rs
+index a094623..7bde784 100644
+--- a/ffi/src/usbmuxd.rs
++++ b/ffi/src/usbmuxd.rs
+@@ -626,8 +626,8 @@ pub unsafe extern "C" fn idevice_usbmuxd_device_list_free(
+     if devices.is_null() {
+         return;
+     }
+-    let slice = unsafe { std::slice::from_raw_parts_mut(devices, count as usize) };
+-    for &mut ptr in slice {
++    let slice = unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(devices, count as usize)) };
++    for &ptr in slice.iter() {
+         if !ptr.is_null() {
+             let _ = unsafe { Box::from_raw(ptr) };
+         }
+diff --git a/idevice/src/lib.rs b/idevice/src/lib.rs
+index b9d4fa0..9deff63 100644
+--- a/idevice/src/lib.rs
++++ b/idevice/src/lib.rs
+@@ -109,6 +109,14 @@ pub trait IdeviceService: Sized {
+         };
+ 
+         let (port, ssl) = lockdown.start_service(Self::service_name()).await?;
++        // The service gets a connection of its own, and on a network only TLS shows that it's the
++        // paired device that answers there too. Over USB, iOS offers some services without it.
++        if !ssl && !provider.is_wired() {
++            return Err(IdeviceError::UnexpectedResponse(format!(
++                "the device offered {} without TLS",
++                Self::service_name()
++            )));
++        }
+ 
+         let mut idevice = provider.connect(port).await?;
+         if ssl {
+@@ -249,6 +257,9 @@ pub struct Idevice {
+     label: String,
+     /// Cached device UDID for convenience in higher-level protocols
+     udid: Option<String>,
++    /// Set while lockdown starts a session: until TLS shows that it's the paired device that
++    /// answers, messages have to be short and quick.
++    unverified: bool,
+ }
+ 
+ impl Idevice {
+@@ -262,6 +273,7 @@ impl Idevice {
+             socket: Some(socket),
+             label: label.into(),
+             udid: None,
++            unverified: false,
+         }
+     }
+ 
+@@ -611,11 +623,28 @@ impl Idevice {
+     async fn read_plist_value(&mut self) -> Result<plist::Value, IdeviceError> {
+         if let Some(socket) = &mut self.socket {
+             debug!("Reading response size");
+-            let mut buf = [0u8; 4];
+-            socket.read_exact(&mut buf).await?;
+-            let len = u32::from_be_bytes(buf);
+-            let mut buf = vec![0; len as usize];
+-            socket.read_exact(&mut buf).await?;
++            let (longest, seconds) = if self.unverified {
++                (1 << 16, 30)
++            } else {
++                (u32::MAX, 120)
++            };
++            // A device that stops answering would hold the call, and its caller, forever.
++            let read = async {
++                let mut buf = [0u8; 4];
++                socket.read_exact(&mut buf).await?;
++                let len = u32::from_be_bytes(buf);
++                if len > longest {
++                    return Err(IdeviceError::UnexpectedResponse(format!(
++                        "{len} bytes before the session started"
++                    )));
++                }
++                let mut buf = vec![0; len as usize];
++                socket.read_exact(&mut buf).await?;
++                Ok::<_, IdeviceError>(buf)
++            };
++            let buf = tokio::time::timeout(std::time::Duration::from_secs(seconds), read)
++                .await
++                .map_err(|_| IdeviceError::Timeout)??;
+             let res: plist::Value = plist::from_bytes(&buf)?;
+             Ok(res)
+         } else {
+@@ -688,11 +717,14 @@ impl Idevice {
+             let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
+ 
+             let socket = self.socket.take().unwrap();
+-            let socket = connector
+-                .connect(ServerName::try_from("Device").unwrap(), socket)
+-                .await?;
++            let handshake = connector.connect(ServerName::try_from("Device").unwrap(), socket);
++            let socket = tokio::time::timeout(std::time::Duration::from_secs(30), handshake)
++                .await
++                .map_err(|_| IdeviceError::Timeout)?
++                .map_err(sni::handshake_error)?;
+ 
+             self.socket = Some(Box::new(socket));
++            self.unverified = false;
+ 
+             Ok(())
+         }
+diff --git a/idevice/src/provider.rs b/idevice/src/provider.rs
+index c2a6241..6bf9af4 100644
+--- a/idevice/src/provider.rs
++++ b/idevice/src/provider.rs
+@@ -38,6 +38,11 @@ pub trait IdeviceProvider: Unpin + Send + Sync + std::fmt::Debug {
+     /// Returns a label identifying this provider/connection
+     fn label(&self) -> &str;
+ 
++    /// Whether connections go over a cable, where nobody on the network can answer them.
++    fn is_wired(&self) -> bool {
++        false
++    }
++
+     /// Retrieves the pairing file needed for secure communication
+     ///
+     /// # Returns
+@@ -120,6 +125,8 @@ pub struct UsbmuxdProvider {
+     pub udid: String,
+     /// Device ID
+     pub device_id: u32,
++    /// Whether usbmuxd reaches this device ID over USB, not the network
++    pub usb: bool,
+     /// Connection label
+     pub label: String,
+ }
+@@ -153,6 +160,10 @@ impl IdeviceProvider for UsbmuxdProvider {
+         &self.label
+     }
+ 
++    fn is_wired(&self) -> bool {
++        self.usb
++    }
++
+     /// Retrieves the pairing record from usbmuxd
+     fn get_pairing_file(
+         &self,
+diff --git a/idevice/src/remote_pairing/errors.rs b/idevice/src/remote_pairing/errors.rs
+index a7dd00b..688c80c 100644
+--- a/idevice/src/remote_pairing/errors.rs
++++ b/idevice/src/remote_pairing/errors.rs
+@@ -15,6 +15,8 @@ pub enum RemotePairingError {
+     Base64DecodeError(#[from] base64::DecodeError),
+     #[error("Pair verify failed")]
+     PairVerifyFailed,
++    #[error("The device couldn't prove it is the paired one")]
++    PeerNotVerified,
+     #[error("SRP auth failed")]
+     SrpAuthFailed,
+     #[cfg(feature = "remote_pairing")]
+@@ -34,6 +36,7 @@ impl RemotePairingError {
+             Self::SrpAuthFailed => 6,
+             #[cfg(feature = "remote_pairing")]
+             Self::ChachaEncryption(_) => 7,
++            Self::PeerNotVerified => 8,
+         }
+     }
+ }
+diff --git a/idevice/src/remote_pairing/mod.rs b/idevice/src/remote_pairing/mod.rs
+index ae015ed..cdf0b2e 100644
+--- a/idevice/src/remote_pairing/mod.rs
++++ b/idevice/src/remote_pairing/mod.rs
+@@ -22,6 +22,7 @@ use x25519_dalek::{EphemeralSecret, PublicKey as X25519PublicKey};
+ pub mod errors;
+ mod lockdown;
+ mod opack;
++mod peer_auth;
+ mod peer_device;
+ mod responder;
+ mod rp_pairing_file;
+@@ -215,6 +216,18 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+         // ChaCha20Poly1305 AEAD cipher
+         let cipher = ChaCha20Poly1305::new(chacha20poly1305::Key::from_slice(&okm));
+ 
++        // The device proves itself before we send our own signature. A record without the
++        // device's key can't check it: callers that need the check must refuse such a record.
++        if let Some(peer) = &pairing_file.peer {
++            peer_auth::check_pair_verify(
++                &data,
++                &cipher,
++                peer,
++                device_public_key.as_bytes(),
++                x_public_key.as_bytes(),
++            )?;
++        }
++
+         let ed25519_signing_key = &mut pairing_file.e_private_key;
+ 
+         let mut signbuf = Vec::with_capacity(32 + pairing_file.identifier.len() + 32);
+@@ -370,8 +383,10 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+         let (salt, public_key, pin) = self.request_pair_consent(pin_callback).await?;
+         let key = self.init_srp_context(&salt, &public_key, &pin).await?;
+         let tlv = self.save_pair_record_on_peer(pairing_file, &key).await?;
++        let peer = peer_auth::check_pair_setup(&tlv, &key)?;
+         let peer_device = peer_device::parse_peer_device_from_tlv(&tlv)?;
+ 
++        pairing_file.peer = Some(peer);
+         pairing_file.alt_irk = Some(peer_device.alt_irk.clone());
+         self.paired_peer_device = Some(peer_device);
+ 
+@@ -744,11 +759,10 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
+                     aad: b"",
+                 },
+             )
+-            .expect("decryption failure!");
++            .map_err(RemotePairingError::ChachaEncryption)?;
+ 
+         let tlv = tlv::deserialize_tlv8(&plaintext)?;
+ 
+-        debug!("Decrypted plaintext TLV: {tlv:?}");
+         Ok(tlv)
+     }
+ 
+diff --git a/idevice/src/remote_pairing/peer_auth.rs b/idevice/src/remote_pairing/peer_auth.rs
+new file mode 100644
+index 0000000..2e14ba8
+--- /dev/null
++++ b/idevice/src/remote_pairing/peer_auth.rs
+@@ -0,0 +1,241 @@
++//! Checks that the device on the other end is the paired one, as HomeKit's pair-setup (M6) and
++//! pair-verify (M2) define it. Without this, only the host proves who it is.
++
++use chacha20poly1305::{
++    ChaCha20Poly1305, Nonce,
++    aead::{Aead, Payload},
++};
++use ed25519_dalek::{Signature, VerifyingKey};
++use hkdf::Hkdf;
++use sha2::Sha512;
++
++use super::{
++    errors::RemotePairingError,
++    tlv::{PairingDataComponentType as Tt, TLV8Entry, collect_component_data, deserialize_tlv8},
++};
++
++/// Takes the device's identifier and long-term key from the decrypted last message of
++/// pair-setup, which is signed with that key.
++pub(super) fn check_pair_setup(
++    entries: &[TLV8Entry],
++    session_key: &[u8],
++) -> Result<(String, VerifyingKey), RemotePairingError> {
++    let mut device_x = [0u8; 32];
++    Hkdf::<Sha512>::new(Some(b"Pair-Setup-Accessory-Sign-Salt"), session_key)
++        .expand(b"Pair-Setup-Accessory-Sign-Info", &mut device_x)
++        .expect("32 bytes is a valid HKDF length");
++
++    let identifier = String::from_utf8(collect_component_data(entries, Tt::Identifier))
++        .ok()
++        .filter(|x| !x.is_empty())
++        .ok_or(RemotePairingError::PeerNotVerified)?;
++    let key = <[u8; 32]>::try_from(collect_component_data(entries, Tt::PublicKey))
++        .ok()
++        .and_then(|x| VerifyingKey::from_bytes(&x).ok())
++        .ok_or(RemotePairingError::PeerNotVerified)?;
++    let message = [&device_x[..], identifier.as_bytes(), key.as_bytes()].concat();
++    check_signature(entries, &message, &key)?;
++    Ok((identifier, key))
++}
++
++/// Checks the device's answer to the first pair-verify message: an encrypted identifier and a
++/// signature over this session's keys, which a replayed answer can't have.
++pub(super) fn check_pair_verify(
++    response: &[TLV8Entry],
++    cipher: &ChaCha20Poly1305,
++    (identifier, key): &(String, VerifyingKey),
++    device_session_key: &[u8; 32],
++    host_session_key: &[u8; 32],
++) -> Result<(), RemotePairingError> {
++    let plaintext = cipher
++        .decrypt(
++            Nonce::from_slice(b"\x00\x00\x00\x00PV-Msg02"),
++            Payload {
++                msg: &collect_component_data(response, Tt::EncryptedData),
++                aad: b"",
++            },
++        )
++        .map_err(|_| RemotePairingError::PeerNotVerified)?;
++    let entries = deserialize_tlv8(&plaintext)?;
++    if collect_component_data(&entries, Tt::Identifier) != identifier.as_bytes() {
++        return Err(RemotePairingError::PeerNotVerified);
++    }
++    let message = [
++        &device_session_key[..],
++        identifier.as_bytes(),
++        &host_session_key[..],
++    ]
++    .concat();
++    check_signature(&entries, &message, key)
++}
++
++fn check_signature(
++    entries: &[TLV8Entry],
++    message: &[u8],
++    key: &VerifyingKey,
++) -> Result<(), RemotePairingError> {
++    let signature = Signature::from_slice(&collect_component_data(entries, Tt::Signature))
++        .map_err(|_| RemotePairingError::PeerNotVerified)?;
++    key.verify_strict(message, &signature)
++        .map_err(|_| RemotePairingError::PeerNotVerified)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::{
++        IdeviceError,
++        remote_pairing::{
++            RemotePairingClient, RpPairingFile, RpPairingSocket, RpPairingSocketProvider,
++            tlv::serialize_tlv8,
++        },
++    };
++    use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
++    use chacha20poly1305::{Key, KeyInit};
++    use ed25519_dalek::{Signer as _, SigningKey};
++    use plist_macro::{PlistExt, plist};
++    use x25519_dalek::{EphemeralSecret, PublicKey};
++
++    const DEVICE_ID: &str = "11111111-2222-4333-8444-555555555555";
++
++    fn entry(tlv_type: Tt, data: &[u8]) -> TLV8Entry {
++        TLV8Entry {
++            tlv_type,
++            data: data.to_vec(),
++        }
++    }
++
++    fn pairing_data(entries: &[TLV8Entry]) -> plist::Value {
++        plist!({"event": {"_0": {"pairingData": {"_0": {
++            "data": B64.encode(serialize_tlv8(entries)),
++            "kind": "verifyManualPairing",
++            "startNewSession": false
++        }}}}})
++    }
++
++    /// Answers pair-verify as a device would, signing with `signer`, or sending only a session
++    /// key when it is None. Returns whether the host went on to send its own signature.
++    async fn device(stream: tokio::io::DuplexStream, id: &str, signer: Option<SigningKey>) -> bool {
++        let mut socket = RpPairingSocket::new_device(stream);
++        let first = socket.recv_plain().await.unwrap();
++        let first = ["event", "_0", "pairingData", "_0", "data"]
++            .iter()
++            .fold(&first, |value, key| value.get_by(*key).unwrap());
++        let first = deserialize_tlv8(&B64.decode(first.as_string().unwrap()).unwrap()).unwrap();
++        let host_key: [u8; 32] = collect_component_data(&first, Tt::PublicKey)
++            .try_into()
++            .unwrap();
++
++        let secret = EphemeralSecret::random_from_rng(&mut rand::rng());
++        let public = PublicKey::from(&secret);
++        let shared = secret.diffie_hellman(&PublicKey::from(host_key));
++        let mut answer = vec![entry(Tt::State, &[2]), entry(Tt::PublicKey, public.as_bytes())];
++        if let Some(signer) = signer {
++            let mut key = [0u8; 32];
++            Hkdf::<Sha512>::new(Some(b"Pair-Verify-Encrypt-Salt"), shared.as_bytes())
++                .expand(b"Pair-Verify-Encrypt-Info", &mut key)
++                .unwrap();
++            let message = [&public.as_bytes()[..], id.as_bytes(), &host_key[..]].concat();
++            let proof = serialize_tlv8(&[
++                entry(Tt::Identifier, id.as_bytes()),
++                entry(Tt::Signature, &signer.sign(&message).to_bytes()),
++            ]);
++            let sealed = ChaCha20Poly1305::new(Key::from_slice(&key))
++                .encrypt(
++                    Nonce::from_slice(b"\x00\x00\x00\x00PV-Msg02"),
++                    proof.as_slice(),
++                )
++                .unwrap();
++            answer.push(entry(Tt::EncryptedData, &sealed));
++        }
++        socket.send_plain(pairing_data(&answer), 0).await.unwrap();
++        if socket.recv_plain().await.is_err() {
++            return false;
++        }
++        socket
++            .send_plain(pairing_data(&[entry(Tt::State, &[4])]), 1)
++            .await
++            .unwrap();
++        true
++    }
++
++    /// Runs pair-verify against a device with that identifier and key, with a record that
++    /// expects DEVICE_ID and `paired`.
++    async fn verify(
++        paired: &SigningKey,
++        id: &'static str,
++        signer: Option<SigningKey>,
++    ) -> (Result<(), IdeviceError>, bool) {
++        let (host, peer) = tokio::io::duplex(8192);
++        let device = tokio::spawn(device(peer, id, signer));
++        let mut record = RpPairingFile::generate("test");
++        record.peer = Some((DEVICE_ID.into(), paired.verifying_key()));
++        let mut client = RemotePairingClient::new(RpPairingSocket::new(host), "test");
++        let result = client.validate_pairing(&mut record).await;
++        drop(client);
++        (result, device.await.unwrap())
++    }
++
++    fn is_refusal(result: Result<(), IdeviceError>) -> bool {
++        matches!(
++            result,
++            Err(IdeviceError::RemotePairing(
++                RemotePairingError::PeerNotVerified
++            ))
++        )
++    }
++
++    #[tokio::test]
++    async fn pair_verify_accepts_only_the_paired_device() {
++        let paired = SigningKey::generate(&mut rand::rng());
++        let other = SigningKey::generate(&mut rand::rng());
++
++        let (result, answered) = verify(&paired, DEVICE_ID, Some(paired.clone())).await;
++        assert!(result.is_ok() && answered);
++
++        // A host that replays the Bonjour record has no signature, or one from another key.
++        for (id, signer) in [
++            (DEVICE_ID, None),
++            (DEVICE_ID, Some(other)),
++            ("another device", Some(paired.clone())),
++        ] {
++            let (result, answered) = verify(&paired, id, signer).await;
++            assert!(is_refusal(result));
++            assert!(!answered, "nothing may be sent after the check fails");
++        }
++    }
++
++    #[test]
++    fn pair_setup_keeps_only_a_signed_key() {
++        let session_key = [7u8; 64];
++        let device = SigningKey::generate(&mut rand::rng());
++        let mut device_x = [0u8; 32];
++        Hkdf::<Sha512>::new(Some(b"Pair-Setup-Accessory-Sign-Salt"), &session_key)
++            .expand(b"Pair-Setup-Accessory-Sign-Info", &mut device_x)
++            .unwrap();
++        let key = device.verifying_key();
++        let message = [&device_x[..], DEVICE_ID.as_bytes(), key.as_bytes()].concat();
++        let mut entries = vec![
++            entry(Tt::Identifier, DEVICE_ID.as_bytes()),
++            entry(Tt::PublicKey, key.as_bytes()),
++            entry(Tt::Signature, &device.sign(&message).to_bytes()),
++        ];
++        let peer = check_pair_setup(&entries, &session_key).unwrap();
++        assert_eq!(peer, (DEVICE_ID.to_string(), key));
++        assert!(check_pair_setup(&entries, &[8u8; 64]).is_err());
++        entries.pop();
++        assert!(check_pair_setup(&entries, &session_key).is_err());
++    }
++
++    #[test]
++    fn records_keep_the_device_key_and_old_ones_still_load() {
++        let mut record = RpPairingFile::generate("test");
++        let old = RpPairingFile::from_bytes(&record.to_bytes()).unwrap();
++        assert!(old.peer.is_none());
++
++        let key = SigningKey::generate(&mut rand::rng()).verifying_key();
++        record.peer = Some((DEVICE_ID.into(), key));
++        let read = RpPairingFile::from_bytes(&record.to_bytes()).unwrap();
++        assert_eq!(read.peer, record.peer);
++    }
++}
+diff --git a/idevice/src/remote_pairing/rp_pairing_file.rs b/idevice/src/remote_pairing/rp_pairing_file.rs
+index 84c9247..ccac74f 100644
+--- a/idevice/src/remote_pairing/rp_pairing_file.rs
++++ b/idevice/src/remote_pairing/rp_pairing_file.rs
+@@ -7,7 +7,7 @@ use ed25519_dalek::{SigningKey, VerifyingKey};
+ use plist::Dictionary;
+ use plist_macro::plist_to_xml_bytes;
+ use serde::de::Error;
+-use tracing::{debug, warn};
++use tracing::warn;
+ 
+ use crate::IdeviceError;
+ 
+@@ -17,6 +17,9 @@ pub struct RpPairingFile {
+     pub e_public_key: VerifyingKey,
+     pub identifier: String,
+     pub alt_irk: Option<Vec<u8>>,
++    /// The device's identifier and long-term Ed25519 key, from pair-setup. Pair-verify checks
++    /// the device against them. None in records made before they were kept.
++    pub peer: Option<(String, VerifyingKey)>,
+ }
+ 
+ impl RpPairingFile {
+@@ -53,6 +56,7 @@ impl RpPairingFile {
+             e_public_key: ed25519_public_key,
+             identifier,
+             alt_irk: None,
++            peer: None,
+         }
+     }
+ 
+@@ -62,6 +66,7 @@ impl RpPairingFile {
+         self.e_public_key = ed25519_public_key;
+         self.e_private_key = ed25519_private_key;
+         self.alt_irk = None;
++        self.peer = None;
+     }
+ 
+     /// Serialize to XML plist bytes.
+@@ -82,13 +87,22 @@ impl RpPairingFile {
+         if let Some(irk) = &self.alt_irk {
+             dict.insert("alt_irk".into(), plist::Value::Data(irk.clone()));
+         }
++        if let Some((identifier, key)) = &self.peer {
++            dict.insert(
++                "peer_identifier".into(),
++                plist::Value::String(identifier.clone()),
++            );
++            dict.insert(
++                "peer_public_key".into(),
++                plist::Value::Data(key.to_bytes().to_vec()),
++            );
++        }
+         plist_to_xml_bytes(&dict)
+     }
+ 
+     /// Parse from plist bytes (XML or binary).
+     pub fn from_bytes(bytes: &[u8]) -> Result<Self, IdeviceError> {
+         let mut p: Dictionary = plist::from_bytes(bytes)?;
+-        debug!("Read dictionary for rppairingfile: {p:#?}");
+ 
+         let public_key = match p
+             .remove("public_key")
+@@ -137,11 +151,22 @@ impl RpPairingFile {
+             }
+         };
+ 
++        let peer_identifier = p
++            .remove("peer_identifier")
++            .and_then(|x| x.into_string())
++            .filter(|x| !x.is_empty());
++        let peer_public_key = p
++            .remove("peer_public_key")
++            .and_then(|x| x.into_data())
++            .and_then(|x| <[u8; 32]>::try_from(x).ok())
++            .and_then(|x| VerifyingKey::from_bytes(&x).ok());
++
+         Ok(Self {
+             e_private_key: private_key,
+             e_public_key: public_key,
+             identifier,
+             alt_irk,
++            peer: peer_identifier.zip(peer_public_key),
+         })
+     }
+ 
+diff --git a/idevice/src/services/installation_proxy.rs b/idevice/src/services/installation_proxy.rs
+index 9b900b6..02d368c 100644
+--- a/idevice/src/services/installation_proxy.rs
++++ b/idevice/src/services/installation_proxy.rs
+@@ -6,7 +6,6 @@
+ use std::collections::HashMap;
+ 
+ use plist::Dictionary;
+-use tracing::warn;
+ 
+ use crate::{Idevice, IdeviceError, IdeviceService, obf};
+ 
+@@ -387,9 +386,10 @@ impl InstallationProxyClient {
+                 for v in list.into_iter() {
+                     values.push(v);
+                 }
+-            } else {
+-                warn!("browse didn't contain current list");
+-                break;
++            } else if res.get("Status").and_then(|x| x.as_string()) != Some("Complete") {
++                return Err(IdeviceError::UnexpectedResponse(format!(
++                    "browse ended without completing: {res:?}"
++                )));
+             }
+ 
+             if let Some(status) = res.get("Status").and_then(|x| x.as_string())
+diff --git a/idevice/src/services/lockdown.rs b/idevice/src/services/lockdown.rs
+index f885fbc..96063b5 100644
+--- a/idevice/src/services/lockdown.rs
++++ b/idevice/src/services/lockdown.rs
+@@ -251,6 +251,7 @@ impl LockdownClient {
+         if self.idevice.socket.is_none() {
+             return Err(IdeviceError::NoEstablishedConnection);
+         }
++        self.idevice.unverified = true;
+ 
+         let legacy = self
+             .get_value(Some("ProductVersion"), None)
+diff --git a/idevice/src/sni.rs b/idevice/src/sni.rs
+index 1bf9806..0bd2efe 100644
+--- a/idevice/src/sni.rs
++++ b/idevice/src/sni.rs
+@@ -7,7 +7,7 @@
+ // Assuming that there's no use for unchecked certs is naive.
+ 
+ use rustls::{
+-    ClientConfig, DigitallySignedStruct,
++    CertificateError, ClientConfig, DigitallySignedStruct,
+     client::{
+         WebPkiServerVerifier,
+         danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
+@@ -18,45 +18,58 @@ use std::sync::Arc;
+ 
+ use crate::{IdeviceError, pairing_file::PairingFile};
+ 
++/// Accepts only the device the pairing record was made with: it has to present the record's
++/// device certificate and sign the handshake with that certificate's key. The certificate names
++/// no host and its dates don't matter, so nothing else in it is checked.
+ #[derive(Debug)]
+-pub struct NoServerNameVerification {
++pub struct PairedDeviceVerification {
++    device_certificate: CertificateDer<'static>,
+     inner: Arc<WebPkiServerVerifier>,
+ }
+ 
+-impl NoServerNameVerification {
+-    pub fn new(inner: Arc<WebPkiServerVerifier>) -> Self {
+-        Self { inner }
++impl PairedDeviceVerification {
++    pub fn new(
++        device_certificate: CertificateDer<'static>,
++        inner: Arc<WebPkiServerVerifier>,
++    ) -> Self {
++        Self {
++            device_certificate,
++            inner,
++        }
+     }
+ }
+ 
+-impl ServerCertVerifier for NoServerNameVerification {
++impl ServerCertVerifier for PairedDeviceVerification {
+     fn verify_server_cert(
+         &self,
+-        _end_entity: &CertificateDer<'_>,
++        end_entity: &CertificateDer<'_>,
+         _intermediates: &[CertificateDer<'_>],
+         _server_name: &ServerName<'_>,
+         _ocsp: &[u8],
+         _now: UnixTime,
+     ) -> Result<ServerCertVerified, rustls::Error> {
++        if end_entity.as_ref() != self.device_certificate.as_ref() {
++            return Err(CertificateError::ApplicationVerificationFailure.into());
++        }
+         Ok(ServerCertVerified::assertion())
+     }
+ 
+     fn verify_tls12_signature(
+         &self,
+-        _message: &[u8],
+-        _cert: &CertificateDer<'_>,
+-        _dss: &DigitallySignedStruct,
++        message: &[u8],
++        cert: &CertificateDer<'_>,
++        dss: &DigitallySignedStruct,
+     ) -> Result<HandshakeSignatureValid, rustls::Error> {
+-        Ok(HandshakeSignatureValid::assertion())
++        self.inner.verify_tls12_signature(message, cert, dss)
+     }
+ 
+     fn verify_tls13_signature(
+         &self,
+-        _message: &[u8],
+-        _cert: &CertificateDer<'_>,
+-        _dss: &DigitallySignedStruct,
++        message: &[u8],
++        cert: &CertificateDer<'_>,
++        dss: &DigitallySignedStruct,
+     ) -> Result<HandshakeSignatureValid, rustls::Error> {
+-        Ok(HandshakeSignatureValid::assertion())
++        self.inner.verify_tls13_signature(message, cert, dss)
+     }
+ 
+     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+@@ -75,8 +88,257 @@ pub fn create_client_config(pairing_file: &PairingFile) -> Result<ClientConfig,
+         .unwrap();
+ 
+     let inner = rustls::client::WebPkiServerVerifier::builder(Arc::new(root_store)).build()?;
+-    let verifier = Arc::new(NoServerNameVerification::new(inner));
++    let verifier = Arc::new(PairedDeviceVerification::new(
++        pairing_file.device_certificate.clone(),
++        inner,
++    ));
+     config.dangerous().set_certificate_verifier(verifier);
+ 
+     Ok(config)
+ }
++
++/// Tells a peer that isn't the paired device from a connection that failed.
++pub(crate) fn handshake_error(error: std::io::Error) -> IdeviceError {
++    #[cfg(feature = "remote_pairing")]
++    if let Some(rustls::Error::InvalidCertificate(_)) =
++        error.get_ref().and_then(|e| e.downcast_ref())
++    {
++        return crate::remote_pairing::errors::RemotePairingError::PeerNotVerified.into();
++    }
++    error.into()
++}
++
++#[cfg(all(test, feature = "pair", feature = "remote_pairing"))]
++mod tests {
++    use super::*;
++    use rsa::{
++        RsaPrivateKey, RsaPublicKey,
++        pkcs1::EncodeRsaPublicKey,
++        pkcs8::{EncodePrivateKey, LineEnding},
++    };
++    use rustls::{
++        ServerConfig, SupportedProtocolVersion,
++        server::{ClientHello, ResolvesServerCert},
++        sign::CertifiedKey,
++        version::{TLS12, TLS13},
++    };
++    use std::{future::Future, pin::Pin, sync::Mutex};
++    use tokio::io::AsyncWriteExt;
++    use tokio_rustls::TlsAcceptor;
++
++    use crate::{
++        Idevice, IdeviceService, lockdown::LockdownClient, provider::IdeviceProvider,
++        remote_pairing::errors::RemotePairingError,
++    };
++
++    /// Presents a certificate, whether or not the key is its own.
++    #[derive(Debug)]
++    struct Presents(Arc<CertifiedKey>);
++
++    impl ResolvesServerCert for Presents {
++        fn resolve(&self, _: ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
++            Some(self.0.clone())
++        }
++    }
++
++    fn new_key() -> RsaPrivateKey {
++        RsaPrivateKey::new(&mut rsa::rand_core::OsRng, 2048).unwrap()
++    }
++
++    /// A pairing record made for the device with this key.
++    fn paired(device: &RsaPrivateKey) -> PairingFile {
++        let public = RsaPublicKey::from(device)
++            .to_pkcs1_pem(LineEnding::LF)
++            .unwrap();
++        let ca = crate::ca::generate_certificates(public.as_bytes(), None).unwrap();
++        let host = CertificateDer::from_pem_slice(&ca.host_cert).unwrap();
++        PairingFile {
++            device_certificate: CertificateDer::from_pem_slice(&ca.dev_cert).unwrap(),
++            host_private_key: ca.private_key.clone(),
++            host_certificate: host.clone(),
++            root_private_key: ca.private_key,
++            root_certificate: host,
++            system_buid: String::new(),
++            host_id: String::new(),
++            escrow_bag: None,
++            wifi_mac_address: String::new(),
++            udid: None,
++        }
++    }
++
++    /// The device's end of TLS, with this certificate and key.
++    fn acceptor(
++        certificate: &CertificateDer<'static>,
++        key: &RsaPrivateKey,
++        version: &'static SupportedProtocolVersion,
++    ) -> TlsAcceptor {
++        crate::ensure_default_crypto_provider();
++        let key = key.to_pkcs8_pem(LineEnding::LF).unwrap();
++        let key = PrivateKeyDer::from_pem_slice(key.as_bytes()).unwrap();
++        let provider = rustls::crypto::CryptoProvider::get_default().unwrap();
++        let key = provider.key_provider.load_private_key(key).unwrap();
++        let server = ServerConfig::builder_with_protocol_versions(&[version])
++            .with_no_client_auth()
++            .with_cert_resolver(Arc::new(Presents(Arc::new(CertifiedKey::new(
++                vec![certificate.clone()],
++                key,
++            )))));
++        TlsAcceptor::from(Arc::new(server))
++    }
++
++    /// Whether a connection made with `record` accepts a peer with this certificate and key. One
++    /// it doesn't accept has to be told from a connection that failed.
++    async fn accepts(
++        record: &PairingFile,
++        certificate: &CertificateDer<'static>,
++        key: &RsaPrivateKey,
++        version: &'static SupportedProtocolVersion,
++    ) -> bool {
++        let server = acceptor(certificate, key, version);
++        let (near, far) = tokio::io::duplex(1 << 16);
++        let server = tokio::spawn(async move {
++            let _ = server.accept(far).await;
++        });
++        let result = Idevice::new(Box::new(near), "test")
++            .start_session(record, false)
++            .await;
++        server.await.unwrap();
++        if let Err(error) = &result {
++            let expected = IdeviceError::from(RemotePairingError::PeerNotVerified);
++            assert_eq!(error.code(), expected.code(), "{error:?}");
++            assert_eq!(error.sub_code(), expected.sub_code(), "{error:?}");
++        }
++        result.is_ok()
++    }
++
++    #[tokio::test]
++    async fn only_the_paired_device_is_accepted() {
++        let (device, other) = (new_key(), new_key());
++        let record = paired(&device);
++        let others_certificate = paired(&other).device_certificate;
++        let reissued = paired(&device).device_certificate;
++        for version in [&TLS12, &TLS13] {
++            assert!(accepts(&record, &record.device_certificate, &device, version).await);
++            // Another device, or one that has the certificate but not its key.
++            assert!(!accepts(&record, &others_certificate, &other, version).await);
++            assert!(!accepts(&record, &record.device_certificate, &other, version).await);
++            // The device's key in a certificate that isn't the record's.
++            assert!(!accepts(&record, &reissued, &device, version).await);
++        }
++    }
++
++    #[tokio::test]
++    async fn a_long_message_before_the_session_is_refused() {
++        let (near, mut far) = tokio::io::duplex(1 << 16);
++        // The lengths of the answers to GetValue and StartSession.
++        far.write_all(&[0xff; 8]).await.unwrap();
++        let mut lockdown = LockdownClient::new(Idevice::new(Box::new(near), "test"));
++        let record = paired(&new_key());
++        let result = tokio::time::timeout(
++            std::time::Duration::from_secs(5),
++            lockdown.start_session(&record),
++        );
++        let result = result.await.expect("waits for the message");
++        assert!(matches!(result, Err(IdeviceError::UnexpectedResponse(_))));
++    }
++
++    /// The paired device, answering StartService with this EnableServiceSSL.
++    #[derive(Debug)]
++    struct Phone {
++        record: PairingFile,
++        key: RsaPrivateKey,
++        service_tls: Option<bool>,
++        wired: bool,
++        connected: Mutex<Vec<u16>>,
++    }
++
++    impl IdeviceProvider for Phone {
++        fn connect(
++            &self,
++            port: u16,
++        ) -> Pin<Box<dyn Future<Output = Result<Idevice, IdeviceError>> + Send>> {
++            self.connected.lock().unwrap().push(port);
++            let tls = acceptor(&self.record.device_certificate, &self.key, &TLS13);
++            let service_tls = self.service_tls;
++            let (near, far) = tokio::io::duplex(1 << 16);
++            tokio::spawn(async move {
++                if port != 62078 {
++                    let _ = tls.accept(far).await;
++                    return;
++                }
++                let mut phone = Idevice::new(Box::new(far), "phone");
++                while let Ok(request) = phone.read_plist().await {
++                    let request = request["Request"].as_string().unwrap();
++                    let answer = match request {
++                        "StartSession" => crate::plist!({ "EnableSessionSSL": true }),
++                        "StartService" => {
++                            crate::plist!({ "Port": 1234, "EnableServiceSSL":? service_tls })
++                        }
++                        _ => crate::plist!({ "Value": "27.0" }),
++                    };
++                    phone.send_plist(answer).await.unwrap();
++                    if request == "StartSession" {
++                        let socket = phone.socket.take().unwrap();
++                        phone.socket = Some(Box::new(tls.accept(socket).await.unwrap()));
++                    }
++                }
++            });
++            Box::pin(async move { Ok(Idevice::new(Box::new(near), "test")) })
++        }
++
++        fn label(&self) -> &str {
++            "test"
++        }
++
++        fn is_wired(&self) -> bool {
++            self.wired
++        }
++
++        fn get_pairing_file(
++            &self,
++        ) -> Pin<Box<dyn Future<Output = Result<PairingFile, IdeviceError>> + Send>> {
++            let record = self.record.clone();
++            Box::pin(async move { Ok(record) })
++        }
++    }
++
++    struct Service(Idevice);
++
++    impl IdeviceService for Service {
++        fn service_name() -> std::borrow::Cow<'static, str> {
++            "com.example.service".into()
++        }
++
++        async fn from_stream(idevice: Idevice) -> Result<Self, IdeviceError> {
++            Ok(Self(idevice))
++        }
++
++        fn get_socket(&mut self) -> Option<&mut Box<dyn crate::ReadWrite>> {
++            self.0.socket.as_mut()
++        }
++    }
++
++    #[tokio::test]
++    async fn a_service_without_tls_is_connected_to_only_over_usb() {
++        let key = new_key();
++        let record = paired(&key);
++        for (service_tls, wired, expected) in [
++            (Some(true), false, true),
++            (Some(false), false, false),
++            (None, false, false),
++            (Some(true), true, true),
++            (Some(false), true, true),
++        ] {
++            let phone = Phone {
++                record: record.clone(),
++                key: key.clone(),
++                service_tls,
++                wired,
++                connected: Mutex::default(),
++            };
++            assert_eq!(Service::connect(&phone).await.is_ok(), expected);
++            let ports = phone.connected.into_inner().unwrap();
++            assert_eq!(ports.contains(&1234), expected);
++        }
++    }
++}
+diff --git a/idevice/src/usbmuxd/mod.rs b/idevice/src/usbmuxd/mod.rs
+index 10c6b39..02ce3d5 100644
+--- a/idevice/src/usbmuxd/mod.rs
++++ b/idevice/src/usbmuxd/mod.rs
+@@ -499,6 +499,7 @@ impl UsbmuxdDevice {
+             tag: self.device_id,
+             udid: self.udid.clone(),
+             device_id: self.device_id,
++            usb: self.connection_type == Connection::Usb,
+             label,
+         }
+     }

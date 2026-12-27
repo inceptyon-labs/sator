@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Intentionally empty. Sator is not sandboxed, so the usbmuxd Unix
+         socket and LAN access need no entitlement; Local Network access is
+         governed by the Info.plist usage string. Sparkle.framework is signed
+         with the same team, so library validation stays on. The hardened
+         runtime flag is passed to codesign by Scripts/release/sign.sh. -->
+</dict>
+</plist>
