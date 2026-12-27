@@ -67,9 +67,9 @@ struct SatorApp: App {
         }
         .defaultSize(width: 1280, height: 820)
         .defaultLaunchBehavior(.suppressed)
-        .commands { SatorCommands(model: model) }
+        .commands { SatorCommands(model: model, updater: updater) }
         Settings {
-            SettingsView(model: model)
+            SettingsView(model: model, updater: updater)
         }
     }
 }

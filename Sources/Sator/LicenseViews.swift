@@ -43,26 +43,41 @@ struct LicenseSettings: View {
         Form {
             if let receipt = license.receipt {
                 Section {
-                    LabeledContent("Licensed to", value: receipt.email ?? "You")
-                    LabeledContent("Activated", value: receipt.date.formatted(date: .abbreviated, time: .omitted))
-                    Button(license.isWorking ? "Deactivating…" : "Deactivate This Mac") { Task { await license.deactivate() } }
-                        .disabled(license.isWorking)
+                    HStack(spacing: 12) {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.largeTitle)
+                            .foregroundStyle(.green)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Licensed").font(.title3.weight(.semibold))
+                            Text("\(receipt.email.map { "\($0) · " } ?? "")Activated \(receipt.date.formatted(date: .abbreviated, time: .omitted))")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                        }
+                        Spacer()
+                        Button(license.isWorking ? "Deactivating…" : "Deactivate This Mac") { Task { await license.deactivate() } }
+                            .disabled(license.isWorking)
+                    }
                     if let problem = license.problem {
                         Text(problem).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
                     }
-                    Text("A license covers 3 Macs. Deactivate one to use it on another.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                } footer: {
+                    HStack(alignment: .firstTextBaseline) {
+                        SettingsFooter("A license covers 3 Macs. Deactivate one to use it on another.")
+                        Link("Manage Your Macs", destination: Polar.portal).font(.callout)
+                    }
                 }
             } else {
                 Section {
-                    Text("A license unlocks Apply: writing a layout to your iPhone or iPad, and deleting apps from it. You pay once, for 3 Macs. Everything else is free.")
-                        .fixedSize(horizontal: false, vertical: true)
                     LicenseEntry(license: license)
+                } header: {
+                    Text("Unlock Apply")
+                    Text("A license lets Sator write a layout to your iPhone or iPad, and delete apps from it. You pay once, for 3 Macs. Everything else is free.")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        .formStyle(.grouped)
-        .frame(width: 560, height: 250)
+        .settingsTab()
     }
 }

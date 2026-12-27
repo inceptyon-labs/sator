@@ -4,10 +4,11 @@ import SwiftUI
 
 struct SettingsView: View {
     let model: AppModel
+    let updater: Updater
 
     var body: some View {
         TabView {
-            Tab("General", systemImage: "gearshape") { GeneralSettings(model: model) }
+            Tab("General", systemImage: "gearshape") { GeneralSettings(model: model, updater: updater) }
             Tab("New Apps", systemImage: "tray.and.arrow.down") { NewAppSettings(model: model) }
             Tab("AI Clients", systemImage: "sparkles") { AIClientSettings(model: model) }
             if model.license.isRequired {
@@ -17,57 +18,137 @@ struct SettingsView: View {
     }
 }
 
+extension View {
+    /// A settings tab, as tall as what's in it. One that could outgrow the screen scrolls instead.
+    @ViewBuilder func settingsTab(scrolls: Bool = false) -> some View {
+        if scrolls {
+            formStyle(.grouped).frame(width: 560, height: 620)
+        } else {
+            formStyle(.grouped)
+                .scrollDisabled(true)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: 560)
+        }
+    }
+}
+
+/// What a section's settings do, in small type below it.
+struct SettingsFooter: View {
+    let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The version of Sator, and updates to it.
+private struct UpdateSettings: View {
+    @Bindable var updater: Updater
+
+    private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+
+    var body: some View {
+        Section {
+            HStack(spacing: 12) {
+                Image(nsImage: NSApplication.shared.applicationIconImage)
+                    .resizable()
+                    .frame(width: 52, height: 52)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Sator \(Self.version)").font(.title3.weight(.semibold))
+                    status.font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if updater.newVersion != nil {
+                    Button("Update…") { updater.checkForUpdates() }.buttonStyle(.borderedProminent)
+                } else if updater.isAvailable {
+                    Button("Check for Updates…") { updater.checkForUpdates() }
+                }
+            }
+            if updater.isAvailable {
+                Toggle("Check for updates automatically", isOn: $updater.checksAutomatically)
+            }
+        }
+    }
+
+    private var status: Text {
+        if let version = updater.newVersion { return Text("Sator \(version) is available.") }
+        guard updater.isAvailable else { return Text("This build doesn't update itself.") }
+        guard let date = updater.lastCheck else { return Text("Not checked for updates yet.") }
+        let time = date.formatted(date: .omitted, time: .shortened)
+        return Text("Last checked \(Calendar.current.isDateInToday(date) ? "today" : date.formatted(date: .abbreviated, time: .omitted)) at \(time).")
+    }
+}
+
 private struct GeneralSettings: View {
     let model: AppModel
+    let updater: Updater
     @AppStorage(BackgroundSettings.intervalKey) private var interval = BackgroundSettings.defaultInterval
     @AppStorage(BackgroundSettings.exportFolderKey) private var exportFolder = ""
     @AppStorage(BackgroundSettings.lastExportKey) private var lastExport: Double = 0
 
     var body: some View {
         Form {
-            Section("Checks") {
+            UpdateSettings(updater: updater)
+            Section {
                 Picker("Read connected devices", selection: $interval) {
                     ForEach(BackgroundSettings.intervals, id: \.self) { minutes in
                         Text(Self.words(minutes)).tag(minutes)
                     }
                 }
-                Text("Sator reads each connected iPhone and iPad this often, over Wi-Fi or the cable, and when one connects. It keeps a snapshot when the layout changed. The menu bar icon shows a mark when apps were added or deleted or pages changed. Checks only read; nothing is written to a device.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            } footer: {
+                SettingsFooter("Devices are also read when they connect. If the layout changed, Sator keeps a snapshot and marks its menu bar icon. Reading never changes anything on the device.")
             }
-            Section("Nightly export") {
-                LabeledContent("Folder") {
-                    Text(exportFolder.isEmpty ? "Off" : (exportFolder as NSString).abbreviatingWithTildeInPath)
-                        .truncationMode(.middle)
-                        .lineLimit(1)
-                }
-                HStack {
-                    Button("Choose…") { choose() }
-                    if !exportFolder.isEmpty {
-                        Button(model.background.isExporting ? "Exporting…" : "Export Now") { model.background.exportLatest(to: URL(fileURLWithPath: exportFolder, isDirectory: true)) }
-                            .disabled(model.background.isExporting)
-                        Button("Turn Off") {
-                            exportFolder = ""
-                            model.background.exportProblem = nil
+            Section {
+                Toggle("Export layouts every night", isOn: exports)
+                if !exportFolder.isEmpty {
+                    LabeledContent("Folder") {
+                        Text((exportFolder as NSString).abbreviatingWithTildeInPath)
+                            .truncationMode(.middle)
+                            .lineLimit(1)
+                            .help(exportFolder)
+                        Button("Change…") { choose() }
+                    }
+                    LabeledContent {
+                        Button(model.background.isExporting ? "Exporting…" : "Export Now") {
+                            model.background.exportLatest(to: URL(fileURLWithPath: exportFolder, isDirectory: true))
+                        }
+                        .disabled(model.background.isExporting)
+                    } label: {
+                        Text("Last export")
+                        if let problem = model.background.exportProblem {
+                            Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            Text(lastExport > 0
+                                 ? Date(timeIntervalSinceReferenceDate: lastExport).formatted(date: .abbreviated, time: .shortened) : "None yet")
                         }
                     }
                 }
-                Text("Each night, from 3 a.m. or the first check after, the latest layout of each device is copied to this folder as a file Sator can import, such as onto a share on a server.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let problem = model.background.exportProblem {
-                    Text(problem).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-                } else if lastExport > 0, !exportFolder.isEmpty {
-                    Text("Last exported \(Date(timeIntervalSinceReferenceDate: lastExport).formatted(date: .abbreviated, time: .shortened)).")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
+            } footer: {
+                SettingsFooter("The latest layout of each device is copied to a folder you choose, such as one on a server, after 3 a.m. Sator can import the files.")
             }
         }
-        .formStyle(.grouped)
-        .frame(width: 560, height: 430)
+        .settingsTab()
+    }
+
+    /// Turning it on asks for the folder, and it stays off without one.
+    private var exports: Binding<Bool> {
+        Binding { !exportFolder.isEmpty } set: { isOn in
+            if isOn {
+                choose()
+            } else {
+                exportFolder = ""
+                model.background.exportProblem = nil
+            }
+        }
     }
 
     private func choose() {
@@ -132,23 +213,27 @@ private struct NewAppSettings: View {
     var body: some View {
         Form {
             Section {
-                Text("New apps show in the menu. File New Apps opens a draft with them where these rules send them, for you to review and apply. A rule for an app wins over one for its App Store category.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 if rules.isEmpty {
-                    Text("No rules yet.").foregroundStyle(.secondary)
+                    Text("No rules yet").foregroundStyle(.secondary)
                 }
                 ForEach(rules) { rule in
+                    let words = Self.words(rule)
                     HStack {
-                        Text(Self.words(rule))
+                        Text(words.what)
                         Spacer()
+                        Label(words.place, systemImage: words.symbol).foregroundStyle(.secondary)
                         Button("Remove", systemImage: "minus.circle") { rules.removeAll { $0.id == rule.id } }
                             .labelStyle(.iconOnly)
                             .buttonStyle(.borderless)
+                            .help("Remove this rule")
                     }
+                    .accessibilityElement(children: .contain)
                 }
-                Toggle("Apps no rule matches go to the App Library", isOn: $othersToLibrary)
+                Toggle("Send all other new apps to the App Library", isOn: $othersToLibrary)
+            } header: {
+                Text("Where new apps go")
+            } footer: {
+                SettingsFooter("When you install apps, choose File New Apps in Sator's menu. It opens a draft with the apps where these rules put them, for you to review and apply. A rule for an app wins over one for its category.")
             }
             Section("Add a rule") {
                 Picker("For", selection: $matchesApp) {
@@ -169,15 +254,17 @@ private struct NewAppSettings: View {
                     Text("In the App Library").tag(2)
                 }
                 if destinationKind == 0 {
-                    TextField("Folder", text: $folder, prompt: Text("Its name; made if it isn't there"))
+                    TextField("Folder", text: $folder, prompt: Text("New or existing folder"))
                 } else if destinationKind == 1 {
                     Stepper("Page \(page)", value: $page, in: 1...15)
                 }
-                Button("Add Rule", action: add).disabled(!canAdd)
+                HStack {
+                    Spacer()
+                    Button("Add Rule", action: add).disabled(!canAdd)
+                }
             }
         }
-        .formStyle(.grouped)
-        .frame(width: 560, height: 520)
+        .settingsTab(scrolls: rules.count > 6)
         .onChange(of: rules) { FilingRule.save(rules) }
     }
 
@@ -201,17 +288,16 @@ private struct NewAppSettings: View {
         rules.append(FilingRule(match: match, destination: destination))
     }
 
-    static func words(_ rule: FilingRule) -> String {
+    private static func words(_ rule: FilingRule) -> (what: String, place: String, symbol: String) {
         let what = switch rule.match {
         case .category(let name): "\(name) apps"
         case .app(_, let name): name
         }
-        let place = switch rule.destination {
-        case .folder(let name): "the \(name) folder"
-        case .page(let number): "page \(number)"
-        case .appLibrary: "the App Library"
+        return switch rule.destination {
+        case .folder(let name): (what, name, "folder")
+        case .page(let number): (what, "Page \(number)", "square.grid.3x3")
+        case .appLibrary: (what, "App Library", "square.stack")
         }
-        return "\(what) go to \(place)"
     }
 }
 
@@ -230,10 +316,6 @@ private struct AIClientSettings: View {
         Form {
             Section {
                 Toggle("Allow AI clients", isOn: $allowsAIClients)
-                Text("Claude, Codex and other MCP clients on this Mac can read your Home Screens and their history, and edit a draft. Only you can apply a draft to the device, from this window. A client sends what it reads, icons included, to its AI provider.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 if allowsAIClients, model.otherCopyAnswersAIClients {
                     Label("Another copy of Sator is open and answers AI clients. This one takes over when that one quits.",
                           systemImage: "exclamationmark.triangle.fill")
@@ -241,33 +323,55 @@ private struct AIClientSettings: View {
                         .symbolRenderingMode(.multicolor)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            } footer: {
+                SettingsFooter("Claude, Codex and other MCP clients on this Mac can read your Home Screens and their history, and edit a draft. Only you can apply a draft to the device, in Sator's window. A client sends what it reads, icons included, to its AI provider.")
             }
-            Section("Claude Code") {
-                command(claudeCommand)
+            Section {
+                command("Claude Code", "Run this in Terminal", claudeCommand)
+                command("Other MCP clients", "Add a local (stdio) server that runs this", helper)
+            } header: {
+                Text("Connect a client")
             }
-            Section("Other MCP clients") {
-                Text("Add a local (stdio) server that runs:")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                command(helper)
-            }
+            .disabled(!allowsAIClients)
         }
-        .formStyle(.grouped)
-        .scrollDisabled(true)
-        .frame(width: 560, height: allowsAIClients && model.otherCopyAnswersAIClients ? 470 : 412)
+        .settingsTab()
     }
 
-    private func command(_ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+    private func command(_ client: String, _ steps: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LabeledContent {
+                CopyButton(text: text)
+            } label: {
+                Text(client)
+                Text(steps)
+            }
             Text(text)
                 .font(.system(.callout, design: .monospaced))
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer()
-            Button("Copy") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(text, forType: .string)
-            }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 6, style: .continuous))
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// Copies text, and says so for a moment.
+private struct CopyButton: View {
+    let text: String
+    @State private var copied = false
+
+    var body: some View {
+        Button(copied ? "Copied" : "Copy") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            copied = true
+        }
+        .task(id: copied) {
+            guard copied else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            copied = false
         }
     }
 }

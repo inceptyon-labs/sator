@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Settings shows Sator's version, when it last looked for updates, and a button to check for them or install one. A switch turns the automatic checks off. Check for Updates is in the Sator menu too.
+
+### Changed
+
+- Settings is easier to scan, with each explanation below what it's about and rules for new apps that show where the apps go. Nightly export is a single switch, and Copy says when it has copied.
+
 ### Fixed
 
 - Hidden parts of iOS, such as Web, Field Test and the Apple TV remote, are no longer offered in the App Library or placed on pages.

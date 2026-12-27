@@ -11,6 +11,7 @@ extension FocusedValues {
 /// with their shortcuts.
 struct SatorCommands: Commands {
     let model: AppModel
+    let updater: Updater
     @AppStorage("showsAppNames") private var showsAppNames = false
     @FocusedValue(\.isTyping) private var isTyping
     /// Focused values don't reach the menu from a sheet, so one with a text field counts while it's up.
@@ -20,6 +21,11 @@ struct SatorCommands: Commands {
     }
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            if updater.isAvailable {
+                Button("Check for Updates…") { updater.checkForUpdates() }
+            }
+        }
         CommandGroup(replacing: .newItem) {
             Button("Import…") { model.importLayout() }
                 .keyboardShortcut("o")

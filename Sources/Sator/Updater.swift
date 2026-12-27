@@ -11,12 +11,22 @@ final class Updater: NSObject {
     private(set) var newVersion: String?
     /// It was found since the menu was last opened.
     var hasUnseenVersion = false
+    private(set) var lastCheck: Date?
+    var checksAutomatically = false {
+        didSet {
+            guard let updater = controller?.updater, updater.automaticallyChecksForUpdates != checksAutomatically else { return }
+            updater.automaticallyChecksForUpdates = checksAutomatically
+        }
+    }
 
     override init() {
         super.init()
         let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String
         guard key?.isEmpty == false else { return }
-        controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: self)
+        let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: self)
+        self.controller = controller
+        checksAutomatically = controller.updater.automaticallyChecksForUpdates
+        lastCheck = controller.updater.lastUpdateCheckDate
     }
 
     var isAvailable: Bool { controller != nil }
@@ -24,6 +34,12 @@ final class Updater: NSObject {
     /// Also shows the update a scheduled check found.
     func checkForUpdates() {
         controller?.checkForUpdates(nil)
+    }
+}
+
+extension Updater: @MainActor SPUUpdaterDelegate {
+    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
+        lastCheck = updater.lastUpdateCheckDate
     }
 }
 
