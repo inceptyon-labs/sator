@@ -171,6 +171,7 @@ final class AppModel {
                 if leftAt[udid] == now { lingering[udid] = nil }
             }
         }
+        let before = present
         present = current
         log.notice("devices: \(list.map { "\($0.udid) [\($0.transports.map(\.description).joined(separator: ", "))]" }.joined(separator: "; "), privacy: .public)")
         for device in list {
@@ -178,7 +179,8 @@ final class AppModel {
             let away = leftAt.removeValue(forKey: device.udid).map { now.timeIntervalSince($0) }
             // A draft's App Library is read again when its phone comes back, however short the time away.
             if draft?.udid == device.udid, away != nil || reads[device.udid] == nil { loadInstalled(device.udid) }
-            let failed = if case .failed = reads[device.udid] { true } else { false }
+            // Another device coming or going is no reason to try this one again.
+            let failed = if case .failed = reads[device.udid] { before[device.udid] != device } else { false }
             guard reads[device.udid] == nil || failed || away.map({ $0 >= Self.rereadAfter }) == true else { continue }
             read(device.udid)
         }

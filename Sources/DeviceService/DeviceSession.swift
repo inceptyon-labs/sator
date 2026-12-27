@@ -222,7 +222,7 @@ public actor DeviceSession {
     /// Pairs over USB for Wi-Fi and stores the record in the Keychain.
     public func pairForWiFi(over device: UsbmuxDevice) throws {
         let record: Data
-        do { record = try DeviceConnection.pairOverUSB(device) } catch { throw unverified(error, on: .usbmux(device)) ?? error }
+        do { record = try DeviceConnection.pairOverUSB(device) } catch { throw explained(error, on: .usbmux(device)) ?? error }
         try pairings.save(record, for: udid)
     }
 
@@ -241,7 +241,7 @@ public actor DeviceSession {
         connectedRoute = nil
         var lastError: Error = DeviceServiceError("The device isn't reachable. Keep it unlocked and on the same Wi-Fi as this Mac, or connect the cable.")
         // Says more than a later route that only didn't answer.
-        var identityError: Error?
+        var knownError: Error?
         let clock = ContinuousClock()
         for route in ordered {
             let start = clock.now
@@ -253,15 +253,18 @@ public actor DeviceSession {
                 return result
             } catch {
                 lastError = error
-                identityError = identityError ?? unverified(error, on: route)
+                knownError = knownError ?? explained(error, on: route)
             }
         }
-        throw identityError ?? lastError
+        throw knownError ?? lastError
     }
 
-    /// What to tell the user if `error` means that what answered couldn't prove it's this device.
-    private func unverified(_ error: Error, on route: Route) -> Error? {
-        guard (error as? IDeviceError)?.isUnverifiedPeer == true else { return nil }
+    /// What to tell the user if `error` means that the device is locked, or that what answered
+    /// couldn't prove it's this device.
+    private func explained(_ error: Error, on route: Route) -> Error? {
+        guard let error = error as? IDeviceError else { return nil }
+        if error.isLocked { return DeviceServiceError("The device is locked. Unlock it and try again.") }
+        guard error.isUnverifiedPeer else { return nil }
         let message = switch route.transport {
         case .usb: "The device on the cable couldn't prove it's the one this Mac trusts, so Sator didn't connect. On the device, open Settings > General > Transfer or Reset and reset Location & Privacy, then connect the cable again and tap Trust."
         case .wifiSync: "What answered over Wi-Fi couldn't prove it's this device, so Sator didn't connect. Connect the cable and try again."

@@ -214,11 +214,9 @@ extension Summary {
     /// What a layout holds, for people: "11 pages · 143 apps, 11 offloaded · 9 folders · 1 widget".
     /// `description` stays as it is for the logs.
     var words: String {
-        func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
-        let apps = apps + offloadedApps
         var parts = [
             count(pageCounts.count, "page"),
-            count(apps, "app") + (offloadedApps > 0 ? ", \(offloadedApps) offloaded" : ""),
+            count(apps + offloadedApps, "app") + (offloadedApps > 0 ? ", \(offloadedApps) offloaded" : ""),
             count(folders, "folder"),
             count(widgets, "widget"),
         ]
@@ -227,4 +225,11 @@ extension Summary {
         parts.append("\(dockCount) in the dock")
         return parts.joined(separator: " · ")
     }
+
+    /// The part of `words` that fits on a line in the menu.
+    var shortWords: String {
+        [count(pageCounts.count, "page"), count(apps + offloadedApps, "app"), count(folders, "folder")].joined(separator: " · ")
+    }
+
+    private func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
 }

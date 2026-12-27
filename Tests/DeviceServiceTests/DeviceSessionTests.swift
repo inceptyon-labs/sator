@@ -182,3 +182,12 @@ private func apply(_ target: Layout, reviewed: Layout, pins: [[String: Int]] = [
     let error = await #expect(throws: DeviceServiceError.self) { try await session.readLayout(routes: routes + [sync]) }
     #expect(error?.description.contains("couldn't prove it's this device") == true)
 }
+
+/// Lockdown refuses to start a service with its own word for it, which arrives as an unknown error.
+@Test func aLockedDeviceIsReportedAsLocked() async {
+    let session = DeviceSession(udid: "UDID-1", pairings: PairingStore()) { _ in
+        throw IDeviceError("SpringBoard connect", code: 15, message: "UnknownErrorType(\"PasswordProtected\")")
+    }
+    let error = await #expect(throws: DeviceServiceError.self) { try await session.readLayout(routes: routes) }
+    #expect(error?.description == "The device is locked. Unlock it and try again.")
+}

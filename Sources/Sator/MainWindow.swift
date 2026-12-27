@@ -272,70 +272,29 @@ private struct Sidebar: View {
             }
             ForEach(model.deviceEntries) { device in
                 Section {
+                    // Not in the header, which is only as tall as one line of text needs.
+                    ForEach(model.problems(device), id: \.self) { problem in
+                        ProblemNote(message: problem)
+                            .padding(.leading, DeviceHeading.indent)
+                            .selectionDisabled()
+                    }
                     ForEach(model.layouts.history[device.udid] ?? [], id: \.persistentModelID) { snapshot in
                         SnapshotRow(snapshot: snapshot, fingerprint: model.layouts.fingerprint(of: snapshot), diff: model.layouts.diff(for: snapshot),
                                     gapsChanged: !model.layouts.gapChanges(for: snapshot).isEmpty)
                             .tag(snapshot.persistentModelID)
                     }
                 } header: {
-                    DeviceHeader(model: model, device: device)
+                    DeviceHeading(model: model, device: device)
+                        .textCase(nil)
+                        .padding(.top, 4)
+                        .padding(.bottom, 7)
+                        // Headers reach further right than the rows.
+                        .padding(.trailing, 14)
+                        // The grid its snapshots' pictures are drawn on.
+                        .task { await model.assets.load(device.udid) }
                 }
             }
         }
-    }
-}
-
-private struct DeviceHeader: View {
-    let model: AppModel
-    let device: DeviceEntry
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Image(systemName: model.isPad(device.udid) ? "ipad" : "iphone")
-                    .font(.title2)
-                    .foregroundStyle(device.info == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
-                    .frame(width: 24)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(device.name).font(.headline).foregroundStyle(.primary)
-                    HStack(spacing: 5) {
-                        StatusDot(isOn: device.info != nil)
-                        Text(status).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-                if model.isReading(device.udid) {
-                    ProgressView().controlSize(.small)
-                } else if device.info != nil {
-                    Button("Read Now", systemImage: "arrow.clockwise") { model.read(device.udid) }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                        .help("Read the Home Screen now")
-                }
-            }
-            if let info = device.info, info.usbDevice != nil, !info.isPairedForWiFi {
-                Button(model.pairing.contains(device.udid) ? "Pairing…" : "Pair for Wi-Fi") {
-                    model.pairForWiFi(device.udid)
-                }
-                .controlSize(.small)
-                .disabled(model.pairing.contains(device.udid))
-            }
-            if let error = model.pairingErrors[device.udid] {
-                Text(error).font(.caption).foregroundStyle(.red)
-            }
-            if device.info != nil, case .failed(let message) = model.reads[device.udid] {
-                Text(message).font(.caption).foregroundStyle(.red).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .textCase(nil)
-        .padding(.vertical, 4)
-        // The grid its snapshots' pictures are drawn on.
-        .task { await model.assets.load(device.udid) }
-    }
-
-    private var status: String {
-        device.info.map(connectionStatus) ?? "Not connected"
     }
 }
 

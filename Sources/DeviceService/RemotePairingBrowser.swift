@@ -23,6 +23,12 @@ final class RemotePairingBrowser: NSObject {
     private let browser = NetServiceBrowser()
     private var found: [String: NetService] = [:]
     private var resolved: [String: RemotePairingService] = [:]
+    /// Withdrawn services that `resolved` still holds, by name.
+    private var leaving: [String: Task<Void, Never>] = [:]
+
+    /// How long a withdrawn service is kept. An iPhone withdraws its service every few seconds,
+    /// for up to 50 s, and still accepts connections in between.
+    private static let hold = Duration.seconds(60)
 
     func start() {
         browser.delegate = self
@@ -36,6 +42,7 @@ final class RemotePairingBrowser: NSObject {
 
 extension RemotePairingBrowser: @preconcurrency NetServiceBrowserDelegate, @preconcurrency NetServiceDelegate {
     func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
+        leaving.removeValue(forKey: service.name)?.cancel()
         found[service.name] = service
         service.delegate = self
         service.resolve(withTimeout: 5)
@@ -56,8 +63,17 @@ extension RemotePairingBrowser: @preconcurrency NetServiceBrowserDelegate, @prec
     }
 
     func netServiceBrowser(_ browser: NetServiceBrowser, didRemove service: NetService, moreComing: Bool) {
-        found[service.name] = nil
-        if resolved.removeValue(forKey: service.name) != nil { publish() }
+        let name = service.name
+        found[name] = nil
+        leaving.removeValue(forKey: name)?.cancel()
+        guard resolved[name] != nil else { return }
+        leaving[name] = Task { [weak self] in
+            try? await Task.sleep(for: Self.hold)
+            guard let self, !Task.isCancelled else { return }
+            leaving[name] = nil
+            resolved[name] = nil
+            publish()
+        }
     }
 
     func netServiceDidResolveAddress(_ service: NetService) {

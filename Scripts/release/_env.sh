@@ -137,7 +137,7 @@ if [ -f "$REPO_ROOT/.env.release" ]; then
         SIGNING_IDENTITY NOTARY_PROFILE NOTARY_API_KEY_PATH NOTARY_API_KEY_ID NOTARY_API_ISSUER_ID \
         SPARKLE_PUBLIC_ED_KEY SPARKLE_FEED_URL SPARKLE_ED_KEY_FILE SPARKLE_KEY_ACCOUNT \
         SPARKLE_UPDATES_DIR SPARKLE_DOWNLOAD_URL_PREFIX \
-        TEAM_ID BUNDLE_ID MACOS_MIN_VERSION RELEASE_REPO TAP_REPO \
+        TEAM_ID BUNDLE_ID MACOS_MIN_VERSION RELEASE_REPO TAP_REPO WEBSITE_REPO \
         SATOR_SKIP_SMOKE_TEST SATOR_SMOKE_TIMEOUT"
     _restore=""
     for _n in $_keep_names; do
@@ -223,6 +223,7 @@ export SPARKLE_PUBLIC_ED_KEY="${SPARKLE_PUBLIC_ED_KEY:-}"
 # so they keep working after the next release.
 export RELEASE_REPO="${RELEASE_REPO:-inceptyon-labs/sator}"
 export TAP_REPO="${TAP_REPO:-inceptyon-labs/homebrew-tap}"
+export WEBSITE_REPO="${WEBSITE_REPO:-inceptyon-labs/sator-website}"
 export RELEASE_TAG="v${VERSION}"
 export DOWNLOAD_URL_PREFIX="https://github.com/${RELEASE_REPO}/releases/download/${RELEASE_TAG}/"
 export SPARKLE_UPDATES_DIR="${SPARKLE_UPDATES_DIR:-$DIST_DIR/sparkle-updates}"

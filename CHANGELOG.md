@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The menu shows each device on its own card, with its new apps on it. Settings, Check for Updates and Quit are under the gear.
+
+### Fixed
+
+- A locked iPhone or iPad says it's locked, instead of asking for the cable or Wi-Fi it's already on.
+- Long messages in the sidebar no longer run into the snapshot below.
+- An iPad that hasn't been read yet is no longer shown as an iPhone.
+- An iPhone on Wi-Fi no longer drops out every few seconds, which could leave its wallpaper, icons and app list unread.
+- A device that couldn't be read isn't tried again every time another one comes or goes.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

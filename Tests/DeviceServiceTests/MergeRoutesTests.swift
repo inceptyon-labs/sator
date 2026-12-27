@@ -42,6 +42,14 @@ private let records = ["UDID-1": Data([1])]
     #expect(routes["UDID-1"]?.map(\.transport) == [.usb, .wifiSync, .wifi])
 }
 
+@Test func aRenamedServiceLeavesTheRouteUnchanged() {
+    let addresses = [ipv4(192, 168, 2, 58), ipv4(169, 254, 10, 2)]
+    let old = RemotePairingService(name: "old", identifier: "ID-1", authTags: ["valid"], addresses: addresses)
+    let new = RemotePairingService(name: "new", identifier: "ID-2", authTags: ["valid"], addresses: addresses)
+    let routes = mergeRoutes(mux: [], services: [old, new], records: records, matches: validTag)
+    #expect(routes["UDID-1"] == [.wifi(addresses: addresses)])
+}
+
 @Test func lanAddressesComeBeforeUSBNetworkAddresses() {
     let overCable = RemotePairingService(name: "cable", identifier: "ID", authTags: ["valid"],
                                          addresses: [ipv4(169, 254, 10, 2)])

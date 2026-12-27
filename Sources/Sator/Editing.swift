@@ -61,7 +61,8 @@ extension AppModel {
     }
 
     func isPad(_ udid: String) -> Bool {
-        assets.metrics[udid]?.isPad ?? false
+        // Until its grid has been read, its name is the only hint.
+        assets.metrics[udid]?.isPad ?? name(of: udid).contains("iPad")
     }
 
     /// What to call a device in a sentence.

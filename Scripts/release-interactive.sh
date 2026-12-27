@@ -8,7 +8,7 @@
 #      shows it to accept, edit or undo, and moves it under "## [X.Y.Z] - DATE". Those are the
 #      release notes.
 #   5. Commits that, tags it vX.Y.Z and offers to push the branch.
-#   6. Runs Scripts/publish.sh: build, sign, notarize, GitHub Release, Homebrew cask.
+#   6. Runs Scripts/publish.sh: build, sign, notarize, GitHub Release, website, Homebrew cask.
 #
 # If it stops after tagging, run it again on the same commit: it offers to continue that release.
 #
@@ -251,7 +251,7 @@ fi
 # ----- Push and publish -----------------------------------------------------
 
 printf '\n'
-printf 'Next: push %s, build, sign and notarize %s, then publish it on GitHub and in Homebrew.\n' "$BRANCH" "$TAG"
+printf 'Next: push %s, build, sign and notarize %s, then publish it on GitHub, the website and Homebrew.\n' "$BRANCH" "$TAG"
 ask_yn "Release $TAG now?" n \
     || die "stopped. $TAG is only on this Mac. Run this again to continue, or delete the tag: git tag -d $TAG"
 

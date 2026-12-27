@@ -65,7 +65,10 @@ func mergeRoutes(mux: [UsbmuxDevice], services: [RemotePairingService], records:
         guard let udid = udids.first(where: { matches(records[$0]!, service.identifier, service.authTags) }) else {
             continue
         }
-        addresses[udid, default: []] += service.addresses
+        // A device that changes its service's name is seen under both for a while.
+        for address in service.addresses where addresses[udid]?.contains(address) != true {
+            addresses[udid, default: []].append(address)
+        }
     }
     for (udid, list) in addresses {
         routes[udid, default: []].append(.wifi(addresses: list.sorted { addressRank($0) < addressRank($1) }))

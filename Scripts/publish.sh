@@ -13,6 +13,7 @@
 # Outputs (in addition to release.sh's outputs under dist/):
 #   - GitHub Release vX.Y.Z on $RELEASE_REPO with Sator-X.Y.Z.dmg + appcast.xml.
 #   - Casks/sator.rb committed and pushed to $TAP_REPO.
+#   - The version and download link committed and pushed to $WEBSITE_REPO.
 
 set -euo pipefail
 
@@ -21,7 +22,8 @@ usage() {
 usage: ./Scripts/publish.sh [options]
 
 Cut a release locally: build, sign, notarize, package, then publish to
-GitHub Releases and bump the Homebrew tap cask.
+GitHub Releases, update the website's download link and bump the Homebrew tap
+cask.
 
 Options:
   --skip-tap       Skip the tap-cask push (still creates the GitHub Release).
@@ -30,8 +32,9 @@ Options:
                    after release.sh produces dist/Sator-<version>.dmg
                    and dist/sparkle-updates/appcast.xml.
   --tap-only       Re-render and push the cask from the already-published
-                   release's DMG (downloaded from the GitHub Release). No
-                   build, no release creation. Use after a failed tap push.
+                   release's DMG (downloaded from the GitHub Release), and
+                   update the website. No build, no release creation. Use
+                   after a failed tap push.
   --dry-run        Pass through to release.sh (no signing, no notarytool,
                    no filesystem writes). Implies --skip-release and --skip-tap.
   --allow-dirty    Allow a dirty git tree. Default: refuse.
@@ -225,6 +228,11 @@ close_shipped_issues() {
         "Update from the app, or \`brew upgrade --cask sator\`."
 }
 
+# Point the website's download button at this release. It never fails the release either.
+sync_website() {
+    "$REPO_ROOT/Scripts/release/sync-website.sh" "$VERSION"
+}
+
 # Single cleanup hook for every temp dir we create below. Set before any of
 # them exist so an early failure still tidies up.
 BUILD_PARENT=""
@@ -252,6 +260,7 @@ if [ "$TAP_ONLY" = 1 ]; then
         --pattern "$(basename "$DMG_PATH")" --dir "$DMG_DL_DIR" \
         || die "could not download $(basename "$DMG_PATH") from release $TAG"
     push_tap "$(shasum -a 256 "$DMG_DL_DIR/$(basename "$DMG_PATH")" | awk '{print $1}')"
+    sync_website
     close_shipped_issues
     log ""
     log "Tap-only publish complete."
@@ -358,6 +367,8 @@ gh release create "$TAG" \
     --title "Sator $VERSION" \
     --notes-file "$NOTES_PATH" \
     "${RELEASE_ASSETS[@]}"
+
+sync_website
 
 # ----- Stage 3: Homebrew tap cask -------------------------------------------
 

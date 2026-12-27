@@ -34,6 +34,10 @@ public struct IDeviceError: Error, CustomStringConvertible, Sendable {
     /// idevice's IdeviceError::Timeout.
     public var isTimeout: Bool { code == 109 }
 
+    /// The device is locked, and what was asked for needs it unlocked. Lockdown's own word for it
+    /// arrives as an unknown error when a service is started.
+    public var isLocked: Bool { code == 32 || message.contains("PasswordProtected") }
+
     /// RemotePairingError::PeerNotVerified, from Scripts/idevice/upstream-fixes.patch: what
     /// answered, over Wi-Fi or through usbmuxd, couldn't prove it is the paired device.
     public var isUnverifiedPeer: Bool { code == 103 && subCode == 8 }

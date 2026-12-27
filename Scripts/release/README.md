@@ -2,8 +2,8 @@
 
 Produces a signed, notarized, stapled `Sator-<version>.dmg` from the SPM
 sources. To cut a release, run `Scripts/release-interactive.sh`. It runs
-`Scripts/publish.sh`, which builds with `Scripts/release.sh` and publishes to
-GitHub Releases and the Homebrew tap. For daily development use `Scripts/run.sh`.
+`Scripts/publish.sh`, which builds with `Scripts/release.sh`, publishes to
+GitHub Releases and the Homebrew tap, and updates the website's download link. For daily development use `Scripts/run.sh`.
 
 ## One-time setup
 
@@ -70,7 +70,7 @@ and the release stops without it. Then:
 
 ```sh
 git tag v0.1.0
-./Scripts/publish.sh        # build, sign, notarize, GitHub Release, tap cask
+./Scripts/publish.sh        # build, sign, notarize, GitHub Release, website, tap cask
 ./Scripts/release.sh        # or just the build, into dist/
 ```
 
@@ -129,6 +129,7 @@ after the bad tag: the build number is the commit count, so it has to go up.
 | `MACOS_MIN_VERSION` | `26.0` | |
 | `SPARKLE_ED_KEY_FILE`, `SPARKLE_KEY_ACCOUNT`, `SPARKLE_DOWNLOAD_URL_PREFIX` | unset | `generate_appcast` hooks. The prefix defaults to the tag's release download URL. |
 | `TAP_REPO` | `inceptyon-labs/homebrew-tap` | `publish.sh` only. |
+| `WEBSITE_REPO` | `inceptyon-labs/sator-website` | `publish.sh` only. |
 | `SATOR_SKIP_SMOKE_TEST`, `SATOR_SMOKE_TIMEOUT` | unset, `8` | Smoke-test controls. |
 
 ## Pipeline stages
@@ -149,8 +150,10 @@ after the preceding stages have succeeded:
 | Verify | inline in `release.sh` | `spctl --assess` on the app and the DMG. |
 | Appcast | `appcast.sh` | Stages the DMG and notes, runs Sparkle `generate_appcast`. |
 
-`render-cask.sh` writes `Casks/sator.rb` for `publish.sh`, and `polish-notes.sh` has
-Claude rewrite the release notes for `release-interactive.sh`.
+`render-cask.sh` writes `Casks/sator.rb` for `publish.sh`, `sync-website.sh` puts the
+new version and download link on the website, and `polish-notes.sh` has Claude rewrite
+the release notes for `release-interactive.sh`. A website problem never fails a release;
+the script prints what to run instead.
 
 The app and the DMG are notarized separately because stapling only works on the
 exact artifact that was submitted. Apple caches by hash, so the second
