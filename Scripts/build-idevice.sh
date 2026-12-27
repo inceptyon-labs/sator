@@ -33,8 +33,8 @@ if [ "$(git -C "$src" rev-parse -q --verify HEAD || true)" != "$IDEVICE_SHA" ]; 
   git -C "$src" checkout -q --force FETCH_HEAD
 fi
 
-# Start from the pinned sources on every run, then apply fixes to upstream code
-# (Scripts/idevice/*.patch) and append our functions, so edits take effect.
+# Start from the pinned sources on every run, then apply fixes to upstream code and its
+# lockfile (Scripts/idevice/*.patch) and append our functions, so edits take effect.
 git -C "$src" checkout -q -- .
 git -C "$src" clean -fdq -- idevice/src ffi/src
 for patch in "$root"/Scripts/idevice/*.patch; do
@@ -45,7 +45,7 @@ for addition in "$root"/Scripts/idevice/*.rs; do
 done
 
 (cd "$src/ffi" && MACOSX_DEPLOYMENT_TARGET=$DEPLOYMENT_TARGET \
-  cargo build --release --target "$TARGET" --no-default-features --features "$FEATURES")
+  cargo build --locked --release --target "$TARGET" --no-default-features --features "$FEATURES")
 
 python3 "$root/Scripts/idevice/license-notices.py" "$src" "$TARGET" "$FEATURES" > "$licenses.tmp"
 mv "$licenses.tmp" "$licenses"

@@ -29,7 +29,7 @@
 
 ## Workflows
 - A commit that fixes a GitHub issue names it in the body (`Fixes #12`, or `Refs #12` to leave it open until the release). `Scripts/publish.sh` then comments on the issue with the version.
-- FFI additions: `Scripts/idevice/<name>.rs` is appended to idevice's `ffi/src/<name>.rs` on every `build-idevice.sh` run. Fixes to idevice's own code go in `Scripts/idevice/upstream-fixes.patch`, applied first. Edit them there; `Vendor/` is regenerated.
+- FFI additions: `Scripts/idevice/<name>.rs` is appended to idevice's `ffi/src/<name>.rs` on every `build-idevice.sh` run. Fixes to idevice's own code go in `Scripts/idevice/upstream-fixes.patch`, and crate updates it hasn't made yet in `cargo-lock.patch`; both are applied first. Edit them there; `Vendor/` is regenerated.
 - Release: `Scripts/release.sh` builds, signs, notarizes and packages the DMG; `Scripts/publish.sh` creates the GitHub release and updates the tap cask. Settings go in a gitignored `.env.release`; `.env.release.example` lists them, and `Scripts/release/README.md` has the details.
 - Device writes touch a real phone. Back up the current layout first, and say what will change before doing it.
 
