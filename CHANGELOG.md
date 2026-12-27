@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Settings has a button in the window's toolbar.
+
+### Changed
+
+- Import and Export are only in the File menu now, not in the toolbar.
+
 ## [0.1.3] - 2026-12-27
 
 ### Added

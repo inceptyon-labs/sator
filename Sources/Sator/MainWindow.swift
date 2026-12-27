@@ -177,11 +177,9 @@ private struct BrowseToolbar: ToolbarContent {
                 Button("Restore…", systemImage: "clock.arrow.circlepath") { model.reviewRestore(snapshot) }
                     .disabled(!model.canRestore(snapshot))
                     .help(restoreHelp(snapshot))
-                Button("Export…", systemImage: "square.and.arrow.up") { model.export(snapshot) }
-                    .help("Save this layout to a file (⇧⌘E)")
             }
-            Button("Import…", systemImage: "square.and.arrow.down") { model.importLayout() }
-                .help("Add a layout file to the history (⌘O)")
+            SettingsLink { Label("Settings…", systemImage: "gearshape") }
+                .help("Settings and updates (⌘,)")
         }
     }
 
