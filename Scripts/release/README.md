@@ -1,9 +1,9 @@
 # Release pipeline
 
 Produces a signed, notarized, stapled `Sator-<version>.dmg` from the SPM
-sources. Canonical entry point is `Scripts/release.sh`; `Scripts/publish.sh`
-wraps it and publishes to GitHub Releases and the Homebrew tap. For daily
-development use `Scripts/run.sh`.
+sources. To cut a release, run `Scripts/release-interactive.sh`. It runs
+`Scripts/publish.sh`, which builds with `Scripts/release.sh` and publishes to
+GitHub Releases and the Homebrew tap. For daily development use `Scripts/run.sh`.
 
 ## One-time setup
 
@@ -50,7 +50,21 @@ development use `Scripts/run.sh`.
 
 ## Cutting a release
 
-In `CHANGELOG.md`, put what's under `## [Unreleased]` under a new heading such as
+```sh
+./Scripts/release-interactive.sh
+```
+
+It asks for the version and runs the tests. Claude then rewrites what's under
+`## [Unreleased]` in `CHANGELOG.md`, using the commits too, and you accept it, edit
+it or go back to your own. The script moves the notes under the new version, commits
+and tags them, and after one last question pushes `main` and runs `publish.sh`. If it stops
+after tagging, run it again on the same commit to continue. It refuses while the
+GitHub repo is private, since nobody could download the release.
+
+There are no betas: every release becomes the latest one, which is what Sparkle and
+Homebrew offer to everyone.
+
+To do it by hand, put what's under `## [Unreleased]` under a new heading such as
 `## [0.1.0] - 2026-12-31`, and commit it. That section becomes the release notes,
 and the release stops without it. Then:
 
@@ -135,7 +149,8 @@ after the preceding stages have succeeded:
 | Verify | inline in `release.sh` | `spctl --assess` on the app and the DMG. |
 | Appcast | `appcast.sh` | Stages the DMG and notes, runs Sparkle `generate_appcast`. |
 
-`render-cask.sh` writes `Casks/sator.rb` for `publish.sh`.
+`render-cask.sh` writes `Casks/sator.rb` for `publish.sh`, and `polish-notes.sh` has
+Claude rewrite the release notes for `release-interactive.sh`.
 
 The app and the DMG are notarized separately because stapling only works on the
 exact artifact that was submitted. Apple caches by hash, so the second
