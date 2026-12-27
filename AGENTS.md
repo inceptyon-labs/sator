@@ -32,3 +32,16 @@
 - FFI additions: `Scripts/idevice/<name>.rs` is appended to idevice's `ffi/src/<name>.rs` on every `build-idevice.sh` run. Fixes to idevice's own code go in `Scripts/idevice/upstream-fixes.patch`, applied first. Edit them there; `Vendor/` is regenerated.
 - Release: `Scripts/release.sh` builds, signs, notarizes and packages the DMG; `Scripts/publish.sh` creates the GitHub release and updates the tap cask. Settings go in a gitignored `.env.release`; `.env.release.example` lists them, and `Scripts/release/README.md` has the details.
 - Device writes touch a real phone. Back up the current layout first, and say what will change before doing it.
+
+## Architecture diagram
+
+`docs/architecture.json` is the Archify spec for the system overview
+(the app, the `sator-mcp` helper, the path from a draft through Apply to the
+phone, the license and AI-client gates, Polar and the Keychain), with
+file:line sources pinned to a commit. If a change adds, removes, or rewires a
+top-level component, external service or trust boundary, update the spec after
+committing it: re-pin `meta.repository.revision` to that commit, fix the
+affected nodes, edges, and sources, re-render with the `archify` skill
+(`finalize ... --repo-root .`), and commit the spec. Internal refactors and
+shifted line numbers don't need it. Rendered HTML goes in `.archify/`
+(gitignored).

@@ -16,6 +16,6 @@ A wrong write can rearrange someone's whole Home Screen, so everything that writ
    - Send pins as `listUniqueIdentifiers` plus `listMetadata.fixedLocations`.
    - Remember the pins with each snapshot, because a readback can't show them.
 8. **An iPad gets no pins.** How it takes them isn't known, so its gaps close on write and the editor refuses new ones. It also lists second copies of an app, as `iconType: app` with an id of their own; like widget stacks, they're written as read.
-9. **A person approves every write an AI client requests.** The approval happens in the app, through a prompt the model can't answer.
+9. **AI clients never write.** They can edit a draft and open its list of changes in Sator. Only the user can apply it, in Sator's window.
 
 Rules 4, 5 and 7 come from the engine patches in [Rejig](https://github.com/rejig-app/rejig).

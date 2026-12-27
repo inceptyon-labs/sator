@@ -1,0 +1,497 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Sator System Overview",
+    "locale": "en",
+    "output": ".archify/architecture-sator-overview-20261226-214000/sator-overview.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:inceptyon-labs/sator.git",
+      "link_mode": "local-only",
+      "revision": "c703e06b1c0d0e3fe51d8bde2cc67483cef4f3da"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "window",
+      "type": "frontend",
+      "label": "Window and menu bar",
+      "sublabel": "SwiftUI",
+      "sources": [
+        {
+          "path": "Sources/Sator/SatorApp.swift",
+          "line": 44,
+          "end_line": 73,
+          "label": "scenes"
+        },
+        {
+          "path": "Sources/Sator/MainWindow.swift",
+          "line": 6,
+          "label": "MainWindow"
+        }
+      ]
+    },
+    {
+      "id": "client",
+      "type": "external",
+      "label": "AI client",
+      "sublabel": "Claude, Codex or other MCP",
+      "icon": "bot",
+      "sources": [
+        {
+          "path": "Sources/sator-mcp/main.swift",
+          "line": 76,
+          "end_line": 83,
+          "label": "stdio in and out"
+        }
+      ]
+    },
+    {
+      "id": "bridge",
+      "type": "backend",
+      "label": "sator-mcp",
+      "sublabel": "stdio helper process",
+      "icon": "terminal",
+      "sources": [
+        {
+          "path": "Sources/sator-mcp/main.swift",
+          "line": 59,
+          "end_line": 85,
+          "label": "run"
+        }
+      ]
+    },
+    {
+      "id": "mcp",
+      "type": "security",
+      "label": "MCP server",
+      "sublabel": "Off until Settings allows it",
+      "sources": [
+        {
+          "path": "Sources/Sator/MCPServer.swift",
+          "line": 13,
+          "label": "MCPServer"
+        },
+        {
+          "path": "Sources/Sator/MCPServer.swift",
+          "line": 197,
+          "label": "enabled check"
+        },
+        {
+          "path": "Sources/Sator/MCPTools.swift",
+          "line": 900,
+          "label": "mcpEdit"
+        }
+      ]
+    },
+    {
+      "id": "draft",
+      "type": "backend",
+      "label": "Draft",
+      "sublabel": "LayoutEngine edits, undo",
+      "icon": "edit",
+      "sources": [
+        {
+          "path": "Sources/Sator/Draft.swift",
+          "line": 96,
+          "label": "edit"
+        },
+        {
+          "path": "Sources/LayoutEngine/EditableLayout.swift",
+          "line": 7,
+          "label": "EditableLayout"
+        }
+      ]
+    },
+    {
+      "id": "apply",
+      "type": "backend",
+      "label": "Apply workflow",
+      "sublabel": "Plan, confirm, write, delete",
+      "emphasis": true,
+      "sources": [
+        {
+          "path": "Sources/Sator/ApplyWorkflow.swift",
+          "line": 135,
+          "end_line": 189,
+          "label": "plan"
+        },
+        {
+          "path": "Sources/Sator/ApplyWorkflow.swift",
+          "line": 192,
+          "end_line": 219,
+          "label": "confirm"
+        }
+      ]
+    },
+    {
+      "id": "license",
+      "type": "security",
+      "label": "License",
+      "sublabel": "Receipt in the Keychain",
+      "icon": "key",
+      "sources": [
+        {
+          "path": "Sources/Sator/License.swift",
+          "line": 38,
+          "label": "unlocksApply"
+        },
+        {
+          "path": "Sources/Sator/License.swift",
+          "line": 61,
+          "end_line": 75,
+          "label": "check"
+        },
+        {
+          "path": "Sources/Sator/License.swift",
+          "line": 168,
+          "label": "Keychain receipt"
+        }
+      ]
+    },
+    {
+      "id": "polar",
+      "type": "external",
+      "label": "Polar",
+      "sublabel": "License keys API",
+      "sources": [
+        {
+          "path": "Sources/Sator/Polar.swift",
+          "line": 38,
+          "end_line": 40,
+          "label": "API request"
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "type": "database",
+      "label": "Snapshot history",
+      "sublabel": "Layout files, SwiftData index",
+      "sources": [
+        {
+          "path": "Sources/Store/SnapshotStore.swift",
+          "line": 39,
+          "label": "SnapshotStore"
+        },
+        {
+          "path": "Sources/Sator/LayoutHistory.swift",
+          "line": 150,
+          "end_line": 171,
+          "label": "save"
+        }
+      ]
+    },
+    {
+      "id": "session",
+      "type": "backend",
+      "label": "Device session",
+      "sublabel": "One serial queue per device",
+      "sources": [
+        {
+          "path": "Sources/DeviceService/DeviceSession.swift",
+          "line": 85,
+          "end_line": 101,
+          "label": "DeviceSession"
+        },
+        {
+          "path": "Sources/DeviceService/DeviceSession.swift",
+          "line": 119,
+          "end_line": 170,
+          "label": "apply"
+        }
+      ]
+    },
+    {
+      "id": "keychain",
+      "type": "security",
+      "label": "Wi-Fi pairing records",
+      "sublabel": "Keychain only",
+      "icon": "lock",
+      "sources": [
+        {
+          "path": "Sources/DeviceService/PairingStore.swift",
+          "line": 5,
+          "label": "PairingStore"
+        }
+      ]
+    },
+    {
+      "id": "phone",
+      "type": "external",
+      "label": "iPhone or iPad",
+      "sublabel": "SpringBoard, app installer",
+      "icon": "mobile",
+      "sources": [
+        {
+          "path": "Sources/IDeviceKit/SpringBoardClient.swift",
+          "line": 36,
+          "label": "setIconState"
+        },
+        {
+          "path": "Sources/IDeviceKit/InstallationProxyClient.swift",
+          "line": 40,
+          "label": "uninstall"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "User's Mac",
+      "wraps": [
+        "window",
+        "client",
+        "bridge",
+        "mcp",
+        "draft",
+        "apply",
+        "license",
+        "history",
+        "session",
+        "keychain"
+      ]
+    },
+    {
+      "kind": "security-group",
+      "label": "Sator.app process",
+      "wraps": [
+        "window",
+        "mcp",
+        "draft",
+        "apply",
+        "license",
+        "history",
+        "session"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "edit",
+      "from": "window",
+      "to": "draft",
+      "label": "Edit layout",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "Sources/Sator/Editing.swift",
+          "line": 151,
+          "label": "draft.edit"
+        }
+      ]
+    },
+    {
+      "id": "stdio",
+      "from": "client",
+      "to": "bridge",
+      "label": "JSON-RPC, stdio"
+    },
+    {
+      "id": "socket",
+      "from": "bridge",
+      "to": "mcp",
+      "label": "Unix socket",
+      "variant": "security",
+      "detail": "The socket is readable and writable only by the user (mode 0600).",
+      "citations": [
+        {
+          "path": "Sources/Sator/MCPServer.swift",
+          "line": 95,
+          "label": "chmod 0600"
+        },
+        {
+          "path": "Sources/sator-mcp/main.swift",
+          "line": 9,
+          "label": "connectToSator"
+        }
+      ]
+    },
+    {
+      "id": "mcp-edit",
+      "from": "mcp",
+      "to": "draft",
+      "label": "Edit only",
+      "detail": "Tools change the open draft and can open the list of changes. None of them applies it.",
+      "citations": [
+        {
+          "path": "Sources/Sator/MCPTools.swift",
+          "line": 900,
+          "label": "mcpEdit"
+        },
+        {
+          "path": "Sources/Sator/MCPTools.swift",
+          "line": 678,
+          "label": "reviewDraft"
+        }
+      ]
+    },
+    {
+      "id": "confirm",
+      "from": "draft",
+      "to": "apply",
+      "label": "User confirms",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "Sources/Sator/Editing.swift",
+          "line": 536,
+          "end_line": 541,
+          "label": "reviewDraft"
+        },
+        {
+          "path": "Sources/Sator/ApplySheet.swift",
+          "line": 122,
+          "label": "Apply button"
+        }
+      ]
+    },
+    {
+      "id": "gate",
+      "from": "apply",
+      "to": "license",
+      "label": "Unlocked?",
+      "variant": "security",
+      "detail": "Undoing the last write needs no license.",
+      "citations": [
+        {
+          "path": "Sources/Sator/ApplyWorkflow.swift",
+          "line": 193,
+          "label": "confirm guard"
+        },
+        {
+          "path": "Sources/Sator/Editing.swift",
+          "line": 531,
+          "end_line": 534,
+          "label": "canApply"
+        }
+      ]
+    },
+    {
+      "id": "validate",
+      "from": "license",
+      "to": "polar",
+      "label": "Check daily",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "Sources/Sator/License.swift",
+          "line": 41,
+          "end_line": 48,
+          "label": "run"
+        }
+      ]
+    },
+    {
+      "id": "backup",
+      "from": "apply",
+      "to": "history",
+      "label": "Save backup first",
+      "citations": [
+        {
+          "path": "Sources/Sator/ApplyWorkflow.swift",
+          "line": 140,
+          "end_line": 142,
+          "label": "backup guard"
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "from": "apply",
+      "to": "session",
+      "label": "Write, then delete",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "Sources/Sator/ApplyWorkflow.swift",
+          "line": 300,
+          "label": "devices.apply"
+        },
+        {
+          "path": "Sources/Sator/ApplyWorkflow.swift",
+          "line": 240,
+          "label": "devices.uninstall"
+        }
+      ]
+    },
+    {
+      "id": "pairing",
+      "from": "session",
+      "to": "keychain",
+      "label": "Load record",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "Sources/DeviceService/DeviceLink.swift",
+          "line": 88,
+          "end_line": 96,
+          "label": "loadPairing"
+        }
+      ]
+    },
+    {
+      "id": "send",
+      "from": "session",
+      "to": "phone",
+      "label": "Set layout",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "Sources/DeviceService/DeviceSession.swift",
+          "line": 174,
+          "end_line": 176,
+          "label": "write"
+        }
+      ]
+    },
+    {
+      "id": "readback",
+      "from": "phone",
+      "to": "session",
+      "label": "Read back",
+      "citations": [
+        {
+          "path": "Sources/DeviceService/DeviceSession.swift",
+          "line": 131,
+          "end_line": 149,
+          "label": "readback check"
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "A write to the phone",
+      "items": [
+        "Apply reads the phone and saves that layout before it makes the list of changes.",
+        "If the readback differs, the session writes the old layout back.",
+        "Apps in To Delete go only after the layout has read back as sent."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Is it the right device?",
+      "items": [
+        "Connections run through the Rust library idevice, patched to check the device's identity.",
+        "Over Wi-Fi the device signs with the key stored at pairing.",
+        "If it can't prove its identity, Sator doesn't connect."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Also in the app",
+      "items": [
+        "Background checks read each device on a timer and list new apps.",
+        "Apple Intelligence drafts layouts on the Mac.",
+        "App Store categories come from Apple's lookup API; updates come from GitHub Releases."
+      ]
+    }
+  ]
+}
