@@ -54,9 +54,13 @@ struct MenuContent: View {
                 Spacer()
                 Button("Quit Sator") { NSApplication.shared.terminate(nil) }
             }
+            .controlSize(.small)
         }
         .padding(14)
-        .frame(width: 340)
+        // Wide enough for the buttons a release build has.
+        .frame(width: 400)
+        // The menu's own glass takes on whatever is behind it, and text on it gets hard to read.
+        .background(Color(nsColor: .windowBackgroundColor))
         // Each time the menu opens, its window becomes key; onAppear may run only the first time.
         .background(KeyWindowObserver { model.background.hasUnseenNotes = false })
     }
@@ -169,6 +173,7 @@ private struct DeviceRow: View {
             Text("Read at \(date.formatted(date: .omitted, time: .shortened)): \(summary.words)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         case .failed(let message):
             Text(message).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
         case nil:
