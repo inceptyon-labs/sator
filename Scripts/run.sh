@@ -33,6 +33,8 @@ done
 export VERSION="${VERSION:-0.0.0}"
 export CONFIG=debug
 export DRY_RUN=0
+# Never from .env.release: with the key, a debug build would update itself to the latest release.
+export SPARKLE_PUBLIC_ED_KEY=""
 _RUN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export APP_BUNDLE="$(cd "$_RUN_DIR/.." && pwd)/.build/Sator.app"
 
