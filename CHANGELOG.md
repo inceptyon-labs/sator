@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Hidden parts of iOS, such as Web, Field Test and the Apple TV remote, are no longer offered in the App Library or placed on pages.
+
 ## [0.1.2] - 2026-12-27
 
 ### Fixed

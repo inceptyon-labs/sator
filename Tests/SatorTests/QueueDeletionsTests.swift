@@ -55,3 +55,13 @@ private func queue(_ request: String, _ apps: [InstalledApp], opens: [String: In
     #expect(throws: (any Error).self) { try queue("delete the apps I never use", apps, in: model) }
     #expect(model.draft?.layout.toDelete.isEmpty == true)
 }
+
+@MainActor
+@Test func anAppSatorStopsShowingIsNotReportedAsDeleted() {
+    let files = temporaryFolder()
+    defer { try? FileManager.default.removeItem(at: files) }
+    let inbox = NewAppInbox(file: files.appending(path: "inbox.plist"))
+    inbox.update(udid, installed: [installed("Web"), installed("Chess"), installed("Golf")])
+    let hidden = InstalledApp(bundleID: "com.example.Web", name: "Web", type: .system, isHidden: true)
+    #expect(inbox.update(udid, installed: [hidden, installed("Chess")]).removed == ["com.example.Golf"])
+}

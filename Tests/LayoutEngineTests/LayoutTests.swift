@@ -85,6 +85,20 @@ private func fixtureData() throws -> Data {
     ]))
 }
 
+@Test func hiddenPartsOfIOSStayOutOfTheLibraryButAreIgnoredInWrites() throws {
+    func app(_ id: String, _ more: [String: PlistValue] = [:]) throws -> InstalledApp {
+        try #require(InstalledApp(.dict(["CFBundleIdentifier": .string(id), "ApplicationType": .string("System")].merging(more) { $1 })))
+    }
+    let hidden = [try app("com.apple.webapp"), try app("com.apple.Posters.ImagePlaygroundPosterApp"),
+                  try app("com.apple.sidecar", ["SBIconVisibilityDefaultVisible": .bool(false)]),
+                  try app("com.apple.InCallService", ["SBAppTags": .array([.string("hidden")])])]
+    #expect(hidden.filter(\.isShownInLibrary).isEmpty)
+    let tips = try app("com.apple.tips")
+    #expect(tips.isShownInLibrary)
+    let ignored = try Layout(iconState: fixtureData()).writePayload(installed: hidden)["ignored"]?.array
+    #expect(ignored?.count == hidden.count)
+}
+
 /// The metrics a 12.9-inch iPad Pro reports.
 private let padMetrics = HomeScreenMetrics(.dict([
     "homeScreenIconColumns": .int(5), "homeScreenIconRows": .int(6), "homeScreenIconWidth": .int(68),

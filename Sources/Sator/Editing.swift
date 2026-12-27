@@ -290,6 +290,7 @@ extension AppModel {
     /// Sator deletes only apps the phone lists as installed by the user.
     static func deletionRefusal(_ app: InstalledApp) -> String? {
         let name = app.name ?? app.bundleID
+        if app.isHidden { return "\(name) is a hidden part of iOS, so it can't be deleted. Move it to the App Library instead." }
         switch app.type {
         case .user: return nil
         case .system: return "\(name) comes with iOS, so it can only be deleted on the device."

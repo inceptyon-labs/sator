@@ -15,7 +15,7 @@ public struct InstalledApp: Sendable, Hashable {
     public let type: AppType
     /// Offloaded: the app's data stays, its binary was removed (IsDemotedApp).
     public let isOffloaded: Bool
-    /// A system service iOS never shows (SBAppTags contains "hidden").
+    /// Part of iOS, and not on the Home Screen or in the App Library.
     public let isHidden: Bool
 
     public init(bundleID: String, name: String?, type: AppType, isOffloaded: Bool = false, isHidden: Bool = false) {
@@ -33,7 +33,16 @@ public struct InstalledApp: Sendable, Hashable {
         type = value["ApplicationType"]?.string.map { AppType(rawValue: $0) ?? .other } ?? .missing
         isOffloaded = value["IsDemotedApp"]?.bool ?? false
         isHidden = value["SBAppTags"]?.array?.contains(.string("hidden")) ?? false
+            || value["SBIconVisibilityDefaultVisible"]?.bool == false
+            || Self.unmarkedHiddenIDs.contains(id) || id.hasPrefix("com.apple.Posters.")
     }
+
+    /// iOS doesn't show these either, but nothing in their attributes says so: what runs web apps
+    /// from the Home Screen, Field Test, Control Center's TV remote and the Astronomy watch face's
+    /// app. Wallpapers' apps, com.apple.Posters.*, are the same.
+    private static let unmarkedHiddenIDs: Set = [
+        "com.apple.webapp", "com.apple.FTMInternal", "com.apple.TVRemoteApp", "com.apple.NanoUniverse.AegirProxyApp"
+    ]
 
     /// User and System apps are the ones that appear on the Home Screen or in the App Library,
     /// hidden system services included: a write lists them in `ignored` too. An app whose type
@@ -45,6 +54,6 @@ public struct InstalledApp: Sendable, Hashable {
 
     /// Attributes to request from installation_proxy for this type.
     public static let browseAttributes = [
-        "CFBundleIdentifier", "CFBundleDisplayName", "ApplicationType", "SBAppTags", "IsDemotedApp"
+        "CFBundleIdentifier", "CFBundleDisplayName", "ApplicationType", "SBAppTags", "SBIconVisibilityDefaultVisible", "IsDemotedApp"
     ]
 }

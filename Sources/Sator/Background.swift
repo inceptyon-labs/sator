@@ -259,7 +259,8 @@ final class NewAppInbox {
         }
         let added = shown.filter { !before.contains($0.bundleID) }
             .map { NewApp(bundleID: $0.bundleID, name: $0.name ?? $0.bundleID) }
-        let removed = before.subtracting(current).sorted()
+        // One that Sator has stopped showing is still installed.
+        let removed = before.subtracting(installed.map(\.bundleID)).sorted()
         guard !added.isEmpty || !removed.isEmpty else { return ([], []) }
         known[udid] = current
         apps[udid, default: []].removeAll { !current.contains($0.bundleID) }
