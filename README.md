@@ -12,6 +12,8 @@
 
 A Mac menu bar app that reads and arranges the Home Screen of an iPhone or iPad, over a USB cable or Wi-Fi.
 
+**[sator.inceptyon.io](https://sator.inceptyon.io)** · [Features](https://sator.inceptyon.io/features/) · [Support](https://sator.inceptyon.io/support/) · [Privacy](https://sator.inceptyon.io/privacy/)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.png">
   <img src="docs/images/editor-light.png" alt="Editing a Home Screen: three pages side by side, with Parking and To Delete below and the App Library on the right">
