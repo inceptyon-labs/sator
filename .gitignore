@@ -14,6 +14,7 @@ dist/
 
 # Internal docs (kept local by repo-tidy)
 /docs/plan.md
+/docs/scans/
 
 # The original proof of concept: real layouts and a pairing key
 /spikes/

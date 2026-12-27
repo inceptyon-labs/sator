@@ -66,6 +66,10 @@ The released app is free to read, edit and keep the history of a Home Screen. A 
 
 [Polar](https://polar.sh) sells the licenses. Activating one sends it the key and your Mac's name, and Sator then checks the key once a day. Without a connection the license keeps working.
 
+## Privacy
+
+Layouts, history and drafts stay on your Mac unless you export them or let an AI client read them. For anything that uses App Store categories, such as sorting by category, Sator sends the ids of those apps and your region to Apple's App Store lookup. It keeps the answers, so it doesn't ask about the same app again.
+
 ## Wi-Fi
 
 To use Wi-Fi, connect the device with a cable once and choose **Pair for Wi-Fi** from the menu. After that, Sator finds it on the network with no cable. It also works through Finder's "Show this iPhone when on Wi-Fi".
