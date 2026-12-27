@@ -115,10 +115,9 @@ final class LayoutHistory {
     }
 
     /// The small picture of a snapshot in the history.
-    func fingerprint(of snapshot: Snapshot) -> Fingerprint? {
+    func fingerprint(of snapshot: Snapshot, on metrics: HomeScreenMetrics) -> Fingerprint? {
         let previous = previous(of: snapshot)
-        let metrics = assets.metrics[snapshot.udid] ?? .phone
-        let key = "\(previous?.contentHash ?? "")>\(snapshot.contentHash)|\(metrics.columns)x\(metrics.rows)"
+        let key = "\(previous?.contentHash ?? "")>\(snapshot.contentHash)|\(metrics.columns)x\(metrics.rows)|\(metrics.isPad)"
         if let fingerprint = fingerprints[key] { return fingerprint }
         guard let layout = layout(of: snapshot) else { return nil }
         let fingerprint = Fingerprint(layout, previous: previous.flatMap(self.layout(of:)), diff: diff(for: snapshot),

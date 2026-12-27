@@ -30,6 +30,16 @@ struct MenuContent: View {
             if let problem = model.background.exportProblem {
                 ProblemNote(message: problem).padding(.horizontal, 4)
             }
+            if let version = updater.newVersion {
+                HStack {
+                    Label("Sator \(version) is available.", systemImage: "arrow.down.circle")
+                        .font(.callout)
+                    Spacer()
+                    Button("Update…") { updater.checkForUpdates() }
+                        .controlSize(.small)
+                }
+                .padding(.horizontal, 4)
+            }
             HStack {
                 Button("Open Sator") {
                     NotificationCenter.default.post(name: .showMainWindow, object: nil)
@@ -61,7 +71,10 @@ struct MenuContent: View {
         // The menu's own glass takes on whatever is behind it, and text on it gets hard to read.
         .background(Color(nsColor: .windowBackgroundColor))
         // Each time the menu opens, its window becomes key; onAppear may run only the first time.
-        .background(KeyWindowObserver { model.background.hasUnseenNotes = false })
+        .background(KeyWindowObserver {
+            model.background.hasUnseenNotes = false
+            updater.hasUnseenVersion = false
+        })
     }
 
     /// The connected ones, and ones that went away with a note or new apps still waiting.

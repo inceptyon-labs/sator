@@ -270,7 +270,7 @@ struct MCPActions {
         } else {
             let snapshot = try mcpSnapshot(udid, number)
             guard let read = model.layouts.layout(of: snapshot) else { throw ToolError("That snapshot can't be opened.") }
-            layout = EditableLayout(read, pins: model.layouts.pins(of: snapshot), metrics: model.assets.metrics[udid] ?? .phone)
+            layout = EditableLayout(read, pins: model.layouts.pins(of: snapshot), metrics: model.grid(of: udid))
             base = read
             var known = read.appNames
             for app in model.installed[udid] ?? [] where known[app.bundleID] == nil { known[app.bundleID] = app.name }
@@ -369,7 +369,7 @@ struct MCPActions {
         } else {
             let snapshot = try mcpSnapshot(udid, nil)
             guard let read = model.layouts.layout(of: snapshot) else { throw ToolError("The latest snapshot can't be opened.") }
-            layout = EditableLayout(read, pins: model.layouts.pins(of: snapshot), metrics: model.assets.metrics[udid] ?? .phone)
+            layout = EditableLayout(read, pins: model.layouts.pins(of: snapshot), metrics: model.grid(of: udid))
         }
         return ids.map { id in
             guard let entry = layout.entry(id) else { return ("Item \(id): not in the layout", nil, nil) }

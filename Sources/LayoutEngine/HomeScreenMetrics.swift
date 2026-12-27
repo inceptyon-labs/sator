@@ -16,6 +16,14 @@ public struct HomeScreenMetrics: Sendable, Hashable {
     /// An iPhone's grid, for layouts whose device never reported one.
     public static let phone = HomeScreenMetrics()
 
+    /// A 12.9-inch iPad's grid, for drawing an iPad that hasn't reported its own.
+    public static let pad = {
+        var metrics = HomeScreenMetrics()
+        (metrics.screenWidth, metrics.screenHeight, metrics.iconSize) = (1024, 1366, 68)
+        (metrics.folderColumns, metrics.folderRows, metrics.dockCount) = (4, 4, 26)
+        return metrics
+    }()
+
     public init() {}
 
     /// No iPhone's screen is this wide.

@@ -279,7 +279,7 @@ private struct Sidebar: View {
                             .selectionDisabled()
                     }
                     ForEach(model.layouts.history[device.udid] ?? [], id: \.persistentModelID) { snapshot in
-                        SnapshotRow(snapshot: snapshot, fingerprint: model.layouts.fingerprint(of: snapshot), diff: model.layouts.diff(for: snapshot),
+                        SnapshotRow(snapshot: snapshot, fingerprint: model.layouts.fingerprint(of: snapshot, on: model.grid(of: snapshot.udid)), diff: model.layouts.diff(for: snapshot),
                                     gapsChanged: !model.layouts.gapChanges(for: snapshot).isEmpty)
                             .tag(snapshot.persistentModelID)
                     }
@@ -389,7 +389,7 @@ private struct SnapshotView: View {
 
     var body: some View {
         if let layout = model.layouts.layout(of: snapshot) {
-            let geometry = ScreenGeometry(metrics: model.assets.metrics[snapshot.udid] ?? .phone)
+            let geometry = ScreenGeometry(metrics: model.grid(of: snapshot.udid))
             let diff = model.layouts.diff(for: snapshot)
             VStack(alignment: .leading, spacing: 0) {
                 Text(layout.summary.styledWords)

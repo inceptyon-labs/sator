@@ -1,6 +1,7 @@
 import AppKit
 import DeviceService
 import Foundation
+import LayoutEngine
 import Testing
 @testable import Sator
 
@@ -27,7 +28,7 @@ private func png(_ size: Int) throws -> Data {
     try save("com.example.Maps@3.0.png", size: 3, daysAgo: 10)
     try save("com.example.Chess@1.0.png", size: 4, daysAgo: 300)
     try save("com.example.Golf@1.0.png", on: "0000-2", size: 5, daysAgo: 300)
-    let assets = DeviceAssets(devices: DeviceService(), folder: folder)
+    let assets = DeviceAssets(devices: DeviceService(), folder: folder, grids: folder.appending(path: "Grids"))
     await assets.load(udid)
 
     #expect(try FileManager.default.contentsOfDirectory(atPath: folder.appending(path: "\(udid)/Icons").path).sorted()
@@ -40,4 +41,24 @@ private func png(_ size: Int) throws -> Data {
     // Another device's, when this one has none.
     #expect(await size("Golf") == 5)
     #expect(await size("Notes") == nil)
+}
+
+@MainActor
+@Test func theGridOutlivesTheCaches() async throws {
+    let folder = temporaryFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let caches = folder.appending(path: "Caches")
+    func loadedGrid() async -> HomeScreenMetrics? {
+        let assets = DeviceAssets(devices: DeviceService(), folder: caches, grids: folder.appending(path: "Grids"))
+        await assets.load(udid)
+        return assets.metrics[udid]
+    }
+    // Where 0.1.1 kept it.
+    let old = caches.appending(path: "\(udid)/metrics.plist")
+    try FileManager.default.createDirectory(at: old.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try PlistValue.dict(["homeScreenWidth": .int(1024), "homeScreenHeight": .int(1366)]).binaryData().write(to: old)
+    #expect(await loadedGrid()?.isPad == true)
+
+    try FileManager.default.removeItem(at: caches)
+    #expect(await loadedGrid()?.isPad == true)
 }

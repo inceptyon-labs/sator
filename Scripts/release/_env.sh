@@ -55,7 +55,7 @@ run() {
     fi
 }
 
-# changelog_section <version>: print CHANGELOG.md's section for the version, from its heading, such as
+# changelog_section <version>: print what's under the version's heading in CHANGELOG.md, such as
 # "## [0.1.0] - 2026-12-31". Fails when there's no such heading, or nothing under it.
 changelog_section() {
     awk -v version="$1" '
@@ -63,8 +63,9 @@ changelog_section() {
             if (found) exit
             name = $2; gsub(/[][]/, "", name); sub(/^v/, "", name)
             found = (name == version)
+            next
         }
-        found { print; if ($0 !~ /^#/ && $0 ~ /[^[:space:]]/) filled = 1 }
+        found && (started || NF) { started = 1; print; if ($0 !~ /^#/ && $0 ~ /[^[:space:]]/) filled = 1 }
         END { exit !filled }
     ' "$REPO_ROOT/CHANGELOG.md"
 }

@@ -7,8 +7,9 @@ import OSLog
 
 private let log = Logger(subsystem: "com.inceptyon.sator", category: "assets")
 
-/// Icons, wallpapers and grid metrics. They come from the device and are kept in Caches,
-/// so history and devices that are away still render.
+/// Icons, wallpapers and grid metrics. They come from the device and are kept, so history and
+/// devices that are away still render: grid metrics with the snapshots, since a layout can't be
+/// drawn right or edited without them, and the rest in Caches.
 @MainActor
 @Observable
 final class DeviceAssets {
@@ -22,6 +23,7 @@ final class DeviceAssets {
 
     @ObservationIgnored private let devices: DeviceService
     @ObservationIgnored private let folder: URL
+    @ObservationIgnored private let grids: URL
     /// Enough for two full devices, about 100 MB. Icons on screen are held by their views too.
     @ObservationIgnored private let icons = {
         let cache = NSCache<NSString, NSImage>()
@@ -38,9 +40,11 @@ final class DeviceAssets {
     @ObservationIgnored private lazy var listedIcons = Task { [folder] in await Self.newestIcons(in: folder) }
     @ObservationIgnored private var newIcons: [String: [String: IconFile]] = [:]
 
-    init(devices: DeviceService, folder: URL = URL.cachesDirectory.appending(path: "com.inceptyon.sator")) {
+    /// `folder` holds the icons and wallpapers, and `grids` the grid metrics.
+    init(devices: DeviceService, folder: URL = URL.cachesDirectory.appending(path: "com.inceptyon.sator"), grids: URL) {
         self.devices = devices
         self.folder = folder
+        self.grids = grids
     }
 
     /// Loads a device's cached wallpaper and metrics, once. A call while it's loading waits for it.
@@ -56,11 +60,21 @@ final class DeviceAssets {
             wallpapers[udid] = image
             ambients[udid] = await Self.ambient(data)
         }
-        if metrics[udid] == nil, let data = await Self.read(file(udid, "metrics.plist")),
-           let value = try? PlistValue(propertyList: data) {
-            metrics[udid] = HomeScreenMetrics(value)
-        }
+        await readGrid(udid)
         await Self.removeOldIcons(in: file(udid, "Icons"))
+    }
+
+    private func readGrid(_ udid: String) async {
+        guard metrics[udid] == nil else { return }
+        var data = await Self.read(gridFile(udid))
+        if data == nil {
+            // Up to 0.1.1 it was in Caches.
+            data = await Self.read(file(udid, "metrics.plist"))
+            if let data { await Self.write(data, to: gridFile(udid)) }
+        }
+        // A read from the device may have come first.
+        guard metrics[udid] == nil, let data, let value = try? PlistValue(propertyList: data) else { return }
+        metrics[udid] = HomeScreenMetrics(value)
     }
 
     /// After a read: fetches the wallpaper and metrics again, and lets icons that failed try again.
@@ -72,7 +86,7 @@ final class DeviceAssets {
         do {
             let value = try await devices.iconMetrics(udid)
             metrics[udid] = HomeScreenMetrics(value)
-            await Self.write(try value.binaryData(), to: file(udid, "metrics.plist"))
+            await Self.write(try value.binaryData(), to: gridFile(udid))
         } catch {
             log.error("metrics for \(udid, privacy: .public) failed: \(String(describing: error), privacy: .public)")
         }
@@ -160,6 +174,10 @@ final class DeviceAssets {
 
     private func file(_ udid: String, _ name: String) -> URL {
         folder.appending(path: Self.folderName(udid)).appending(path: name)
+    }
+
+    private func gridFile(_ udid: String) -> URL {
+        grids.appending(path: Self.folderName(udid) + ".plist")
     }
 
     private static func folderName(_ udid: String) -> String { isValidUDID(udid) ? udid : "_" }

@@ -8,7 +8,7 @@
   - `run.sh` signs with the Apple Development identity so the grant survives rebuilds.
 - Read logs with `/usr/bin/log show --predicate 'subsystem == "com.inceptyon.sator"' --last 5m --info`. In zsh, plain `log` is a builtin: it prints nothing and fails silently.
 - `swift test` covers LayoutEngine against `Tests/LayoutEngineTests/Fixtures`, and the app's drafts, Apply, deletions and MCP tools against a fake phone. Tests never touch a device, the Keychain, `UserDefaults.standard` or `~/Library`.
-- Snapshots and their SwiftData index, which also holds each snapshot's gaps (reads can't show them), live in `~/Library/Application Support/Sator`, with the new-app inbox and the installed apps known per device in `inbox.plist`. Icons, wallpaper previews and grid metrics are cached in `~/Library/Caches/com.inceptyon.sator/<udid>`, and App Store categories in `categories.plist` beside them.
+- Snapshots and their SwiftData index, which also holds each snapshot's gaps (reads can't show them), live in `~/Library/Application Support/Sator`, with the new-app inbox and the installed apps known per device in `inbox.plist`, and each device's grid metrics in `Grids`. Icons and wallpaper previews are cached in `~/Library/Caches/com.inceptyon.sator/<udid>`, and App Store categories in `categories.plist` beside them.
 
 ## Invariants
 - Every Home Screen write follows `docs/write-rules.md`.

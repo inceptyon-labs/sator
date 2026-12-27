@@ -36,11 +36,11 @@ func temporaryFolder() -> URL {
 @MainActor
 func model(in folder: URL, editing layout: Layout, installed: [InstalledApp] = [],
            license: License = License(isRequired: false)) async throws -> AppModel {
-    let cache = folder.appending(path: "Caches/\(udid)")
-    try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
-    try PlistValue.dict(["homeScreenIconColumns": .int(4)]).binaryData().write(to: cache.appending(path: "metrics.plist"))
+    let grids = folder.appending(path: "Grids")
+    try FileManager.default.createDirectory(at: grids, withIntermediateDirectories: true)
+    try PlistValue.dict(["homeScreenIconColumns": .int(4)]).binaryData().write(to: grids.appending(path: "\(udid).plist"))
     let devices = DeviceService()
-    let assets = DeviceAssets(devices: devices, folder: folder.appending(path: "Caches"))
+    let assets = DeviceAssets(devices: devices, folder: folder.appending(path: "Caches"), grids: grids)
     await assets.load(udid)
     let model = AppModel(devices: devices, assets: assets, layouts: LayoutHistory(folder: folder, assets: assets),
                          inbox: NewAppInbox(file: folder.appending(path: "inbox.plist")), license: license)

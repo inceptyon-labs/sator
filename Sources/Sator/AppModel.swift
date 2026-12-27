@@ -101,9 +101,9 @@ final class AppModel {
 
     convenience init() {
         let devices = DeviceService()
-        let assets = DeviceAssets(devices: devices)
-        self.init(devices: devices, assets: assets,
-                  layouts: LayoutHistory(folder: URL.applicationSupportDirectory.appending(path: "Sator"), assets: assets),
+        let folder = URL.applicationSupportDirectory.appending(path: "Sator")
+        let assets = DeviceAssets(devices: devices, grids: folder.appending(path: "Grids"))
+        self.init(devices: devices, assets: assets, layouts: LayoutHistory(folder: folder, assets: assets),
                   inbox: NewAppInbox(), license: License())
         start()
     }

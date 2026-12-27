@@ -50,7 +50,7 @@ struct SatorApp: App {
         MenuBarExtra {
             MenuContent(model: model, updater: updater)
         } label: {
-            MenuBarIcon(model: model) { delegate.model = model }
+            MenuBarIcon(model: model, updater: updater) { delegate.model = model }
         }
         .menuBarExtraStyle(.window)
         Window("Sator", id: "main") {
@@ -77,13 +77,15 @@ struct SatorApp: App {
 /// The menu bar icon. It's always on screen, so it opens the window when asked.
 private struct MenuBarIcon: View {
     let model: AppModel
+    let updater: Updater
     let onAppear: () -> Void
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        // Something changed on a device since the menu was last opened.
-        Image(systemName: model.background.hasUnseenNotes ? "square.grid.3x3.topright.filled" : "square.grid.3x3.fill")
-            .accessibilityLabel(model.background.hasUnseenNotes ? "Sator, new changes" : "Sator")
+        // Something changed on a device, or an update came out, since the menu was last opened.
+        let hasNews = model.background.hasUnseenNotes || updater.hasUnseenVersion
+        Image(systemName: hasNews ? "square.grid.3x3.topright.filled" : "square.grid.3x3.fill")
+            .accessibilityLabel(news)
             .onAppear(perform: onAppear)
             .onChange(of: model.opensWindow, initial: true) { _, opens in
                 guard opens else { return }
@@ -96,5 +98,10 @@ private struct MenuBarIcon: View {
                 openWindow(id: "main")
                 NSApplication.shared.activate()
             }
+    }
+
+    private var news: String {
+        (["Sator"] + (model.background.hasUnseenNotes ? ["new changes"] : [])
+            + (updater.hasUnseenVersion ? ["update available"] : [])).joined(separator: ", ")
     }
 }

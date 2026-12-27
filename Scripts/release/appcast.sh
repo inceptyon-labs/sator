@@ -38,10 +38,9 @@ run mkdir -p "$UPDATES_DIR"
 run cp "$DMG_PATH" "$UPDATES_DIR/"
 
 if [ "${DRY_RUN:-0}" != "1" ]; then
-    {
-        printf '# Sator %s\n\n' "$VERSION"
-        changelog_section "$VERSION" || warn "CHANGELOG.md has no notes for $VERSION."
-    } > "$RELEASE_NOTES_MARKDOWN_PATH"
+    # No heading: GitHub and Sparkle both show the version above the notes.
+    changelog_section "$VERSION" > "$RELEASE_NOTES_MARKDOWN_PATH" \
+        || warn "CHANGELOG.md has no notes for $VERSION."
 
     if command -v cmark >/dev/null 2>&1; then
         cmark "$RELEASE_NOTES_MARKDOWN_PATH" > "$RELEASE_NOTES_HTML_PATH"

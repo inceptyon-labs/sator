@@ -65,6 +65,11 @@ extension AppModel {
         assets.metrics[udid]?.isPad ?? name(of: udid).contains("iPad")
     }
 
+    /// The device's grid, or a typical one to draw it with until its own has been read.
+    func grid(of udid: String) -> HomeScreenMetrics {
+        assets.metrics[udid] ?? (isPad(udid) ? .pad : .phone)
+    }
+
     /// What to call a device in a sentence.
     func noun(_ udid: String) -> String {
         isPad(udid) ? "iPad" : "phone"
