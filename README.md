@@ -12,15 +12,33 @@
 
 A Mac menu bar app that reads and arranges the Home Screen of an iPhone or iPad, over a USB cable or Wi-Fi.
 
-Status: early development. It reads an iPhone's or iPad's Home Screen and keeps its history, and you can rearrange it, resize widgets, delete apps, and apply the result. In the background it checks each connected device, lists new apps for filing, and can export the layouts each night. Gaps and picking apps to delete by how much you use them work on iPhones only so far.
+- Drag apps, folders, widgets and whole pages around, resize widgets, and leave gaps between apps.
+- Sort by name, color, category or most used, or type what you want and let Apple Intelligence draft it on your Mac.
+- See every change before it reaches the phone. Sator saves the current layout first and checks the new one afterwards.
+- Go back to any earlier layout. Sator keeps a history and can export it each night.
+- File new apps by your own rules, and delete the ones you don't use.
+- Let Claude, Codex or another MCP client draft changes. Only you can apply them.
+
+Gaps, and picking apps to delete by how much you use them, work on iPhones only so far.
 
 ## Requirements
 
 - A Mac with Apple silicon on macOS 26 or later
 - An iPhone or iPad on iOS 17 or later
-- To build: Xcode and a Rust toolchain (`cargo`)
 
-## Build and run
+## Install
+
+```sh
+brew install --cask inceptyon-labs/tap/sator
+```
+
+Or download the DMG from the [latest release](https://github.com/inceptyon-labs/sator/releases/latest). Sator updates itself.
+
+Then connect your iPhone or iPad with a cable, tap **Trust** on it, and open Sator from the menu bar.
+
+## Build from source
+
+You need Xcode and a Rust toolchain (`cargo`).
 
 ```sh
 Scripts/build-idevice.sh   # once: builds the device library into Vendor/
