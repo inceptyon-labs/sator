@@ -48,6 +48,8 @@ struct ChangeLine: View {
             .font(.system(size: 13, weight: .bold))
             .foregroundStyle(.white, line.color)
             .background(Circle().fill(.background).padding(-1))
+            // Without this a dark list blends the colors into the icon under them.
+            .environment(\.backgroundMaterial, nil)
             .offset(x: 5, y: 4)
     }
 }
