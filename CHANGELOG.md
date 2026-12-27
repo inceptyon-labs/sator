@@ -6,16 +6,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-27
+
 ### Added
 
-- Reads an iPhone's or iPad's Home Screen over USB, Finder's Wi-Fi sync, or Wi-Fi after pairing once with a cable.
-- History: every changed layout is saved, shows what changed, and can be restored, exported or imported.
-- Draws iPhone and iPad Home Screens page by page, with what changed marked on them.
-- An editor for iPhone and iPad layouts: drag apps, folders, widgets and pages, place App Library apps from their menu, resize widgets, leave gaps (iPhone only), sort by name, color, category or most used, and make folders by App Store category or with Apple Intelligence.
-- Arrange with Apple Intelligence: say where you want apps, such as "most used apps on the first 2 pages and the rest in folders". It runs on the Mac and makes a draft to review. "Delete my 20 least used apps" puts them in To Delete, where nothing is deleted until you apply and confirm.
-- Apply shows the list of changes, saves the current layout first, and reads the new one back.
-- Deletes apps from the phone, after asking.
-- Background checks, a list of new apps with filing rules, and a nightly export of each device's layout.
-- A license for Apply in the released app, bought once for 3 Macs. Everything else is free, and so is undoing the last Apply. Builds from source need none.
-- An MCP server, off by default, so AI clients can read layouts and edit a draft. Only the user can apply it.
-- Over Wi-Fi and Wi-Fi sync, checks that the device answering is the one that was paired. Devices paired for Wi-Fi before this need pairing once more with the cable.
+- **Edit your Home Screen on your Mac.** Drag apps, folders, widgets and pages on iPhone or iPad layouts, place apps from the App Library using their menu, and resize widgets. On iPhone only, you can also leave gaps.
+- **Apply your new layout.** See the list of changes before they go to your device. Sator saves your current layout first and reads the new one back.
+- **Connect your iPhone or iPad.** Read its Home Screen over USB, through Finder's Wi-Fi sync, or over Wi-Fi after pairing once with a cable.
+- **See your pages.** View iPhone and iPad Home Screens page by page, with changes marked on them.
+- **Arrange with Apple Intelligence.** Describe what you want, such as "most used apps on the first 2 pages and the rest in folders". It runs on your Mac and makes a draft for you to review.
+- **Sort your apps.** Sort by name, color, category or most used.
+- **Make folders automatically.** Group apps into folders by App Store category or with Apple Intelligence.
+- **Delete apps from your device.** Sator asks before deleting. A request like "Delete my 20 least used apps" puts them in To Delete, and nothing is deleted until you apply and confirm.
+- **Undo the last Apply.** Put your previous layout back without a license.
+- **Layout history.** Every changed layout is saved and shows what changed. You can restore, export or import layouts.
+- **License for Apply.** In the released app, Apply needs a license, bought once for 3 Macs. Everything else and undoing the last Apply are free, and if you build the app from its source code you need no license.
+- **Background checks.** Sator can check your devices in the background.
+- **Keep track of new apps.** See a list of new apps and set rules for where to file them.
+- **Nightly layout export.** Export each device's layout every night.
+- **Use your own AI client.** Let AI clients read your layouts and edit a draft, which only you can apply. This is off by default.
+- **Paired device check.** Over Wi-Fi and Wi-Fi sync, Sator checks that the device answering is the one you paired.
