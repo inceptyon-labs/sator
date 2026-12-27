@@ -6,10 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-27
+
 ### Fixed
 
-- When Sator finds an update in the background, the menu and its icon say so. The update window used to open behind other apps, where it was easy to miss.
-- An iPad is no longer drawn as an iPhone after Sator's caches are cleared. Its screen size is now kept with your snapshots.
+- **Updates are easier to notice.** When Sator finds an update in the background, the menu and its icon now say so. Before, the update window opened behind other apps, where it was easy to miss.
+- **iPads stay iPads.** An iPad is no longer drawn as an iPhone after Sator's caches are cleared, because its screen size is now kept with your snapshots.
 
 ## [0.1.1] - 2026-12-27
 
